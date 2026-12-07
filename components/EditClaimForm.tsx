@@ -35,6 +35,7 @@ const emptyInputs = {
   dateOfAdmission: "",
   diagnosis: "",
   provisionalAmount: "",
+  externalClaimNo: "",
 };
 
 /** Form state for an existing claim (documents grouped by type). */
@@ -60,6 +61,7 @@ function inputsFromClaim(claims: any) {
     dateOfAdmission: claims.dateOfAdmission || "",
     diagnosis: claims.diagnosis || "",
     provisionalAmount: claims.provisionalAmount || "",
+    externalClaimNo: claims.externalClaimNo || "",
   };
 }
 

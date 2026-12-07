@@ -67,7 +67,8 @@ export default function CreateClaim({
   const [selectedHospitalId, setSelectedHospitalId] = useState("");
   const [openHospitalDialog, setOpenHospitalDialog] = useState(false);
   const [newHospitalUser, setNewHospitalUser] = useState(null);
-  // Description is optional and hidden by default; shown when toggled or already filled.
+  // Remark (the API's `description`) is optional and hidden by default;
+  // shown when toggled or already filled.
   const [showDescription, setShowDescription] = useState(false);
 
   const router = useRouter();
@@ -450,7 +451,7 @@ export default function CreateClaim({
             <textarea
               value={claimInputs.description}
               onChange={(e) => handleSelectChange(e.target.value, "description")}
-              placeholder="Description"
+              placeholder="Remark"
               className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
             />
           ) : (
@@ -459,7 +460,7 @@ export default function CreateClaim({
               onClick={() => setShowDescription(true)}
               className="flex items-center gap-1 text-sm font-semibold text-blue-600 hover:underline"
             >
-              <Plus className="w-4 h-4" /> Add description
+              <Plus className="w-4 h-4" /> Add remark
             </button>
           )}
         </div>
@@ -495,6 +496,14 @@ export default function CreateClaim({
             Icon={UserIcon}
             value={claimInputs.provisionalAmount}
             onChange={(e) => handleSelectChange(e.target.value, "provisionalAmount")}
+          />
+          {/* the client's own claim identifier, separate from our refNumber;
+              not unique -- their data repeats it */}
+          <InputComponent
+            placeHolder="Claim Number (External)"
+            Icon={UserIcon}
+            value={claimInputs.externalClaimNo}
+            onChange={(e) => handleSelectChange(e.target.value, "externalClaimNo")}
           />
         </div>
 

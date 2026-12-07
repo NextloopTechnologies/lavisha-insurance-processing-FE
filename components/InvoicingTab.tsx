@@ -1,0 +1,195 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { IndianRupee } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { DatePicker2 } from "@/components/DatePicker2";
+import InputComponent from "@/components/InputComponent";
+import LoadingOverlay from "@/components/LoadingOverlay";
+import { getClaimBilling, updateClaimBilling } from "@/services/claimBilling";
+import { formatRaisedDate } from "@/lib/utils";
+
+/**
+ * Larisha's own invoicing against a settled claim.
+ *
+ * Mounted only for a Larisha user, and self-contained on purpose: the billing
+ * fields are never passed through PatientDetails or any other component a
+ * hospital user's tabs render, so there is no path by which a render-condition
+ * slip could put them on a hospital's screen. The API guards the two routes
+ * this calls with CLAIM_BILLING_*, which is what actually enforces it.
+ */
+export default function InvoicingTab({
+  refNumber,
+  readOnly = false,
+}: {
+  refNumber: string;
+  readOnly?: boolean;
+}) {
+  const [loading, setLoading] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [billing, setBilling] = useState<any>(null);
+  const [form, setForm] = useState({
+    invoiceRaisedDate: "",
+    invoiceReceivedAmount: "",
+    invoiceSettleDate: "",
+  });
+
+  const formFrom = (data: any) => ({
+    invoiceRaisedDate: data?.invoiceRaisedDate ?? "",
+    // the API sends its Decimal columns as strings
+    invoiceReceivedAmount: data?.invoiceReceivedAmount?.toString() ?? "",
+    invoiceSettleDate: data?.invoiceSettleDate ?? "",
+  });
+
+  const fetchBilling = async () => {
+    setLoading(true);
+    try {
+      const res = await getClaimBilling(refNumber);
+      // 200 with a null body means no invoicing recorded yet
+      setBilling(res?.data ?? null);
+      setForm(formFrom(res?.data));
+    } catch (err) {
+      console.error("Failed to fetch invoicing:", err);
+      toast.error("Could not load invoicing for this claim.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (refNumber) fetchBilling();
+  }, [refNumber]);
+
+  const handleSave = async () => {
+    const amount = form.invoiceReceivedAmount.trim();
+    if (amount !== "" && Number.isNaN(Number(amount))) {
+      toast.error("Invoice amount must be a number.");
+      return;
+    }
+    if (form.invoiceRaisedDate && form.invoiceSettleDate) {
+      if (new Date(form.invoiceSettleDate) < new Date(form.invoiceRaisedDate)) {
+        toast.error("Invoice cannot be settled before it was raised.");
+        return;
+      }
+    }
+
+    setLoading(true);
+    try {
+      // only send what was filled in; the API treats every field as optional
+      const payload: Record<string, unknown> = {};
+      if (form.invoiceRaisedDate) payload.invoiceRaisedDate = form.invoiceRaisedDate;
+      if (amount !== "") payload.invoiceReceivedAmount = Number(amount);
+      if (form.invoiceSettleDate) payload.invoiceSettleDate = form.invoiceSettleDate;
+
+      const res = await updateClaimBilling(refNumber, payload);
+      if (res?.status === 200) {
+        toast.success("Invoicing updated.");
+        setBilling(res.data);
+        setForm(formFrom(res.data));
+        setEditing(false);
+      }
+    } catch (err) {
+      console.error("Failed to update invoicing:", err);
+      toast.error("Failed to update invoicing. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const money = (value: any) =>
+    value === null || value === undefined || value === "" ? "—" : `₹ ${value}`;
+  const day = (value: any) => (value ? formatRaisedDate(value) : "—");
+
+  return (
+    <div>
+      {loading && <LoadingOverlay />}
+
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <p className="text-xs text-gray-500">
+          Larisha&apos;s own invoicing for this claim. Not shown to the hospital.
+        </p>
+        {!readOnly && !editing && (
+          <Button
+            type="button"
+            onClick={() => setEditing(true)}
+            className="bg-[#3E79D6] text-white"
+          >
+            {billing ? "Edit Invoicing" : "Add Invoicing"}
+          </Button>
+        )}
+      </div>
+
+      {editing ? (
+        <>
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+            <DatePicker2
+              date={form.invoiceRaisedDate ? new Date(form.invoiceRaisedDate) : undefined}
+              onChange={(date) =>
+                setForm((prev) => ({
+                  ...prev,
+                  invoiceRaisedDate: date ? date.toISOString() : "",
+                }))
+              }
+              placeholder="Invoice Raised Date"
+            />
+            <InputComponent
+              placeHolder="Invoice Received Amount"
+              Icon={IndianRupee}
+              value={form.invoiceReceivedAmount}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, invoiceReceivedAmount: e.target.value }))
+              }
+            />
+            <DatePicker2
+              date={form.invoiceSettleDate ? new Date(form.invoiceSettleDate) : undefined}
+              onChange={(date) =>
+                setForm((prev) => ({
+                  ...prev,
+                  invoiceSettleDate: date ? date.toISOString() : "",
+                }))
+              }
+              placeholder="Invoice Settle Date"
+              disableBefore={
+                form.invoiceRaisedDate ? new Date(form.invoiceRaisedDate) : undefined
+              }
+            />
+          </div>
+          <div className="mt-4 flex gap-2">
+            <Button type="button" onClick={handleSave} className="bg-[#3E79D6] text-white">
+              Save
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setForm(formFrom(billing));
+                setEditing(false);
+              }}
+            >
+              Cancel
+            </Button>
+          </div>
+        </>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <Field label="Invoice Raised Date" value={day(billing?.invoiceRaisedDate)} />
+          <Field
+            label="Invoice Received Amount"
+            value={money(billing?.invoiceReceivedAmount)}
+          />
+          <Field label="Invoice Settle Date" value={day(billing?.invoiceSettleDate)} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Field({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-md bg-[#F2F7FC] p-3">
+      <p className="text-xs text-gray-500">{label}</p>
+      <p className="text-sm font-semibold text-black">{value}</p>
+    </div>
+  );
+}

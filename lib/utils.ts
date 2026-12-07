@@ -1,5 +1,6 @@
 import { statusOptions } from "@/constants/menu";
-import { STATUS_NAMES, statusChoices } from "@/lib/claimStatus";
+import { STATUS_NAMES, isLarishaOnlyStatus, statusChoices } from "@/lib/claimStatus";
+import { isLarishaUser } from "@/lib/roles";
 import { StatusType } from "@/types/claims";
 import { clsx, type ClassValue } from "clsx";
 import { addDays, subMonths, subYears } from "date-fns";
@@ -88,11 +89,29 @@ export function formatRaisedDate(
   return `${day}/${month}/${year}`;
 }
 
-/** Options for the status selector: the current status followed by where it can go next. */
-export const getStatusVisibility = (currentStatus: StatusType) =>
-  statusChoices(currentStatus)
+/**
+ * Statuses to offer in a list filter. Larisha's invoicing statuses are dropped
+ * for a hospital user: the API answers a filter on those with nothing at all --
+ * on purpose, so the rows it returns cannot disclose what the masking hides --
+ * so to a hospital they would just look like filters that match no claims.
+ */
+export const claimStatusFilterOptions = () => {
+  const larisha = isLarishaUser();
+  return statusOptions.filter((option) => larisha || !isLarishaOnlyStatus(option.key));
+};
+
+/**
+ * Options for the status selector: the current status followed by where it can
+ * go next. Larisha's invoicing statuses are dropped for a hospital user -- the
+ * API refuses those writes, so offering them would only produce an error.
+ */
+export const getStatusVisibility = (currentStatus: StatusType) => {
+  const larisha = isLarishaUser();
+  return statusChoices(currentStatus)
+    .filter((key) => larisha || !isLarishaOnlyStatus(key))
     .map((key) => statusOptions.find((s) => s.key === key))
     .filter(Boolean);
+};
 
 // last tab index (in ClaimWorkspace allTabLabels) visible for each status;
 // Queried / Enhancement tabs still only show when the claim has that data
@@ -108,7 +127,11 @@ export const statusMaxIndexMap: Record<string, number> = {
   DISCHARGE_SENT: 4,
   DISCHARGED: 4,
   SETTLEMENT_INITIATED: 4,
-  SETTLED: 5,
+  // 6 reaches the Invoicing tab, which only a Larisha user's tab list holds --
+  // a hospital's list stops at Settlement, so slicing past it changes nothing.
+  SETTLED: 6,
+  INVOICE_RAISED: 6,
+  INVOICE_SETTLED: 6,
 };
 
 type TabVisibilityRule = {

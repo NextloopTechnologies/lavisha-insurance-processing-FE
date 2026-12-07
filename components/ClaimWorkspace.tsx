@@ -33,8 +33,10 @@ import {
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
 import EditClaimForm from "@/components/EditClaimForm";
+import InvoicingTab from "@/components/InvoicingTab";
+import { isLarishaUser } from "@/lib/roles";
 
-const allTabLabels = [
+const baseTabLabels = [
   "Details",
   "Comments/History",
   "Queried",
@@ -42,6 +44,14 @@ const allTabLabels = [
   "Discharge",
   "Settlement",
 ];
+
+/**
+ * Invoicing is Larisha's own and sits after Settlement, so a hospital user's
+ * tab list simply does not contain it -- statusMaxIndexMap can reach index 6
+ * for a settled claim and the slice stops at Settlement for them anyway.
+ */
+const tabLabelsFor = (larisha: boolean) =>
+  larisha ? [...baseTabLabels, "Invoicing"] : baseTabLabels;
 
 // tab to open after a status change (falls back to the first tab)
 const statusToTabLabel: Record<string, string> = {
@@ -53,6 +63,8 @@ const statusToTabLabel: Record<string, string> = {
   DISCHARGED: "Discharge",
   SETTLEMENT_INITIATED: "Discharge",
   SETTLED: "Settlement",
+  INVOICE_RAISED: "Invoicing",
+  INVOICE_SETTLED: "Invoicing",
 };
 
 const directUpdateStatus = [
@@ -63,6 +75,11 @@ const directUpdateStatus = [
   StatusType.DISCHARGE_SENT,
   StatusType.DISCHARGED,
   StatusType.SETTLEMENT_INITIATED,
+  // Larisha's invoicing: the dates and amount are captured on the Invoicing
+  // tab afterwards, so the status itself moves straight through. A status in
+  // neither of these two lists silently does nothing when picked.
+  StatusType.INVOICE_RAISED,
+  StatusType.INVOICE_SETTLED,
 ];
 // these open a popup to capture details first (query, enhancement, discharge, settlement)
 const modalDependentStatus = [
@@ -131,6 +148,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
   const statusFromQuery = searchParams.get("showStatus");
   const tabFromQuery = searchParams.get("tab");
   const roles = Cookies.get("user_role")?.split(",") || [];
+  const isLarisha = isLarishaUser(roles);
   const fetchPatients = async () => {
     setLoading(true);
     try {
@@ -174,7 +192,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
       setSelectedStatuses(currentStatus);
       setFilteredStatusOptions(getStatusVisibility(currentStatus));
       const maxIndex = statusMaxIndexMap[currentStatus];
-      let tabs = allTabLabels.slice(0, maxIndex + 1);
+      let tabs = tabLabelsFor(isLarisha).slice(0, maxIndex + 1);
       tabs = filterTabsByData(tabs, res?.data);
       setVisibleTabLabels(tabs);
       // only if it is coming from update status modal
@@ -673,7 +691,8 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     totalBill: true,
                     totalApproval: true,
                     tds: true,
-                    deduction: true
+                    deduction: true,
+                    settlementMoney: true
                   }}
                 />
                 <DocumentDetails
@@ -682,6 +701,14 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                 />
               </>
             </div>
+          )}
+          {/* isLarisha is already why this tab is in the list; the check is here
+              too so the data cannot render if the list is ever built elsewhere */}
+          {visibleTabLabels[activeTab] === "Invoicing" && isLarisha && (
+            <InvoicingTab
+              refNumber={claims?.refNumber}
+              readOnly={Boolean(statusFromQuery)}
+            />
           )}
         </div>
       </div>

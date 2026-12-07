@@ -17,6 +17,14 @@ type ClaimRow = {
   provisionalAmount?: string;
   actualQuotedAmount?: string;  // ← renamed
   totalBill?:string
+  externalClaimNo?: string;
+  transactionId?: string;
+  // Decimal columns; the API serialises these as strings
+  grossAmount?: string;
+  netAmount?: string;
+  discount?: string;
+  coPay?: string;
+  paidByInsured?: string;
   patient: {
     name?: string;
     hospital?: {
@@ -25,6 +33,12 @@ type ClaimRow = {
   };
 };
 
+/**
+ * Exports exactly the rows the claims list returned, so it inherits that
+ * endpoint's masking: a hospital user's export shows "Settled" for an invoiced
+ * claim, and Larisha's invoicing is in a separate table that never appears in
+ * a list payload at all.
+ */
 export function exportClaimsToExcel(
   claims: ClaimRow[],
   fileName = "Claims_Report"
@@ -39,6 +53,7 @@ export function exportClaimsToExcel(
     return {
       "Sr. No": index + 1,
       "Claim ID": claim.refNumber ?? "",
+      "Claim No (External)": claim.externalClaimNo ?? "",
       "Patient Name": claim.patient?.name ?? "",
       "Hospital Name": claim.patient?.hospital?.name ?? "",
       Status: STATUS_LABELS[claim.status] ?? claim.status ?? "",
@@ -50,6 +65,7 @@ export function exportClaimsToExcel(
       "Discharge Date": claim.dateOfDischarge
         ? format(new Date(claim.dateOfDischarge), "yyyy/MM/dd") : "",
       "Diagnosis": claim.diagnosis ?? "",
+      "Remark": claim.description ?? "",
       "Previous Amount": previousAmount || "",
       "Final Amount": finalAmount || "",
 
@@ -57,6 +73,13 @@ export function exportClaimsToExcel(
       "Increased Amount": finalAmount && previousAmount
         ? increasedAmount
         : "",
+
+      "Gross Amount": claim.grossAmount ?? "",
+      "Net Amount": claim.netAmount ?? "",
+      "Discount": claim.discount ?? "",
+      "Co-Pay": claim.coPay ?? "",
+      "Paid by Insured": claim.paidByInsured ?? "",
+      "Transaction ID (UTR)": claim.transactionId ?? "",
 
       "Created Date": claim.createdAt
         ? format(new Date(claim.createdAt), "yyyy/MM/dd") : "",

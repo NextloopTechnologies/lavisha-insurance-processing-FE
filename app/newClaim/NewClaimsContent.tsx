@@ -57,6 +57,7 @@ export default function NewClaimsContent() {
     dateOfAdmission: startOfTodayISO(),
     diagnosis: "",
     provisionalAmount: "",
+    externalClaimNo: "",
   });
   const router = useRouter();
   const params = useParams();

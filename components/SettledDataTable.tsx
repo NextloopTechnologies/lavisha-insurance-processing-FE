@@ -75,6 +75,10 @@ type DATA = {
   deduction?: string;
   updatedSettlementDate?: string;
   settlementDate?: string;
+  externalClaimNo?: string;
+  // Decimal columns; the API serialises these as strings
+  grossAmount?: string;
+  netAmount?: string;
 };
 
 export function SettledDataTable({
@@ -201,8 +205,9 @@ export function SettledDataTable({
             <tr>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Patient Name</th>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Claim ID</th>
+              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Claim No (External)</th>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Hospital Name</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Description</th>
+              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Remark</th>
               {(!roles?.includes(UserRole.ADMIN) || !roles?.includes(UserRole.SUPER_ADMIN)) && (
                 <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Status</th>
               )}
@@ -215,6 +220,8 @@ export function SettledDataTable({
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Bill</th>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Approval</th>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Settled Amount</th>
+              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Gross Amount</th>
+              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Net Amount</th>
               <th style={thStyle} className="border py-2 px-3 text-center text-sm font-normal whitespace-nowrap">Action</th>
             </tr>
           </thead>
@@ -224,6 +231,7 @@ export function SettledDataTable({
                   <tr key={index + "_" + row?.patient?.name} className="hover:bg-gray-50">
                     <td className="border py-2 px-3 text-sm">{row?.patient?.name}</td>
                     <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.refNumber}</td>
+                    <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.externalClaimNo}</td>
                     <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.patient?.hospital?.name}</td>
                     <TooltipProvider>
                       <Tooltip>
@@ -255,6 +263,8 @@ export function SettledDataTable({
                     <td className="border py-2 px-3 text-sm">{row?.totalBill}</td>
                     <td className="border py-2 px-3 text-sm">{row?.totalApproval}</td>
                     <td className="border py-2 px-3 text-sm">{row?.settlementAmount}</td>
+                    <td className="border py-2 px-3 text-sm">{row?.grossAmount}</td>
+                    <td className="border py-2 px-3 text-sm">{row?.netAmount}</td>
                     <td className="border py-2 px-3 text-sm">
                       <div className="flex gap-2 text-muted-foreground items-center justify-center">
                         {!roles?.includes(UserRole.ADMIN) && (
