@@ -246,6 +246,10 @@ export const statusOptions = [
   { name: STATUS_NAMES[StatusType.DISCHARGED], icon: approveIcon, key: StatusType.DISCHARGED },
   { name: STATUS_NAMES[StatusType.SETTLEMENT_INITIATED], icon: pendingIcon, key: StatusType.SETTLEMENT_INITIATED },
   { name: STATUS_NAMES[StatusType.SETTLED], icon: settledIcon, key: StatusType.SETTLED },
+  // Larisha's own invoicing; getStatusVisibility drops these for hospital users
+  { name: STATUS_NAMES[StatusType.INVOICE_RAISED], icon: pendingIcon, key: StatusType.INVOICE_RAISED },
+  { name: STATUS_NAMES[StatusType.INVOICE_SETTLED], icon: settledIcon, key: StatusType.INVOICE_SETTLED },
+  { name: STATUS_NAMES[StatusType.NOT_AVAILABLE], icon: pendingIcon, key: StatusType.NOT_AVAILABLE },
 ];
 
 export const documents = [

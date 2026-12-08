@@ -177,7 +177,7 @@ export function UserTable({
                   <TableHead className="text-[#FFFF] bg-[#3E79D6] border p-3 ">
                     Address
                   </TableHead>
-                )}{" "}
+                )}
                 {roles.includes(UserRole.HOSPITAL_MANAGER) && (
                   <TableHead className="text-[#FFFF] bg-[#3E79D6] border p-3 ">
                     Hospital Name
@@ -192,8 +192,6 @@ export function UserTable({
                 {/* </div> */}
               </TableRow>
             </TableHeader>
-            {/* <br /> */}
-            <div className="mb-2 block"></div>
             <TableBody className="bg-white">
               {data?.length
                 ? data?.map((row, index) => (

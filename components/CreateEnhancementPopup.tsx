@@ -140,6 +140,11 @@ export default function CreateEnhancementPopup({
         enhancementInputs;
 
       const documents = collectDocuments(enhancementInputs, ENHANCEMENT_DOC_TYPES);
+      // the API refuses a new enhancement with no documents; say so before sending
+      if (!selectedEnhancement?.id && documents.length === 0) {
+        toast.error("Add at least one document before creating the enhancement.");
+        return;
+      }
 
       const payload = {
         ...others,

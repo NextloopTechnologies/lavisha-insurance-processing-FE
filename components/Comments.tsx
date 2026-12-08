@@ -161,7 +161,7 @@ export default function Comments({
     <div className="flex flex-col h-[calc(100vh-235px)] max-w-full mx-auto border rounded-lg shadow bg-white overflow-y">
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {comments.map((msg) => (
-          <>
+          <React.Fragment key={msg.id}>
             {msg.type == "QUERY" && (
               <div
                 key={msg.id}
@@ -219,7 +219,7 @@ export default function Comments({
                 </h1>
               </div>
             )}
-          </>
+          </React.Fragment>
         ))}
       </div>
 

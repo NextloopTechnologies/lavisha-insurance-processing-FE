@@ -201,7 +201,7 @@ export default function SidebarLayout({ children }: Props) {
       >
         <div className="w-full flex justify-center border-b-1 border-gray-500">
           <div className="w-16 h-16">
-            <Image src={appLogoImage} alt="Logo" className="w-full h-full" />
+            <Image src={appLogoImage} alt="Logo" className="w-full h-full" loading="eager" />
           </div>
         </div>
 

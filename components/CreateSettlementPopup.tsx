@@ -22,6 +22,7 @@ import { createClaims, updateClaims } from "@/services/claims";
 import { ParamValue } from "next/dist/server/request/params";
 import LoadingOverlay from "./LoadingOverlay";
 import { StatusType } from "@/types/claims";
+import { decimalMoneyPayload } from "@/lib/claimStatus";
 import { toast } from "sonner";
 
 interface CreateSettlementPopupProps {
@@ -76,6 +77,11 @@ export default function CreateSettlementPopup({
     transactionId: "",
     tds: "",
     deduction: "",
+    discount: "",
+    coPay: "",
+    paidByInsured: "",
+    grossAmount: "",
+    netAmount: "",
     SETTLEMENT_OTHER: [],
   });
 
@@ -114,7 +120,8 @@ export default function CreateSettlementPopup({
       status: data.status,
       description: data.description,
       settlementSummary: data?.settlementSummary || "",
-      settlementAmount: data?.settlementAmount || "",
+      // one amount now: older claims may only have it under totalApproval
+      settlementAmount: data?.settlementAmount || data?.totalApproval || "",
       actualQuotedAmount: data?.actualQuotedAmount || "",
       preAuth: "",
       additionalNotes: data.additionalNotes || "",
@@ -129,7 +136,13 @@ export default function CreateSettlementPopup({
       totalApproval: data?.totalApproval || "",
       transactionId: data?.transactionId || "",
       tds: data?.tds || "",
-      deduction: data?.deduction || ""
+      deduction: data?.deduction || "",
+      // Decimal columns: the API serialises these as strings
+      discount: data?.discount?.toString() || "",
+      coPay: data?.coPay?.toString() || "",
+      paidByInsured: data?.paidByInsured?.toString() || "",
+      grossAmount: data?.grossAmount?.toString() || "",
+      netAmount: data?.netAmount?.toString() || ""
     });
   }, [data]);
 
@@ -189,8 +202,18 @@ export default function CreateSettlementPopup({
         OTHER, ICP, preAuth, status, SETTLEMENT_LETTER, description,
         settlementSummary, settlementAmount, actualQuotedAmount,
         DISCHARGE_OTHER, SETTLEMENT_OTHER, totalBill, totalApproval,
-        transactionId, tds, deduction, ...others
+        transactionId, tds, deduction,
+        // pulled out so the raw strings never land in `others`: these are
+        // Decimal columns and the API's @IsNumber() rejects a string
+        discount, coPay, paidByInsured, grossAmount, netAmount,
+        ...others
       } = claimInputs;
+
+      const money = decimalMoneyPayload(claimInputs);
+      if (money.invalid.length > 0) {
+        toast.error(`Enter a number for: ${money.invalid.join(", ")}.`);
+        return;
+      }
 
 
       const documents = [
@@ -205,10 +228,14 @@ export default function CreateSettlementPopup({
         settlementAmount,
         actualQuotedAmount,
         totalBill,
-        totalApproval,
+        // Total Approval and Total Settled are the same amount, entered once.
+        // Written to both columns so nothing that still reads totalApproval
+        // disagrees with what was entered.
+        totalApproval: settlementAmount,
         transactionId,
         tds,
         deduction,
+        ...money.payload,
         status: StatusType.SETTLED,
         documents,
       };
@@ -280,14 +307,7 @@ export default function CreateSettlementPopup({
                   }
                 />
                 <Input
-                  placeholder="Total Approval"
-                  value={claimInputs.totalApproval}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "totalApproval")
-                  }
-                />
-                <Input
-                  placeholder="Total Settled Amount"
+                  placeholder="Approved / Settled Amount"
                   value={claimInputs.settlementAmount}
                   onChange={(e) =>
                     handleSelectChange(e.target.value, "settlementAmount")
@@ -312,6 +332,41 @@ export default function CreateSettlementPopup({
                   value={claimInputs.deduction}
                   onChange={(e) =>
                     handleSelectChange(e.target.value, "deduction")
+                  }
+                />
+                <Input
+                  placeholder="Discount"
+                  value={claimInputs.discount}
+                  onChange={(e) =>
+                    handleSelectChange(e.target.value, "discount")
+                  }
+                />
+                <Input
+                  placeholder="Co-Pay"
+                  value={claimInputs.coPay}
+                  onChange={(e) =>
+                    handleSelectChange(e.target.value, "coPay")
+                  }
+                />
+                <Input
+                  placeholder="Paid by Insured"
+                  value={claimInputs.paidByInsured}
+                  onChange={(e) =>
+                    handleSelectChange(e.target.value, "paidByInsured")
+                  }
+                />
+                <Input
+                  placeholder="Gross Amount"
+                  value={claimInputs.grossAmount}
+                  onChange={(e) =>
+                    handleSelectChange(e.target.value, "grossAmount")
+                  }
+                />
+                <Input
+                  placeholder="Net Amount"
+                  value={claimInputs.netAmount}
+                  onChange={(e) =>
+                    handleSelectChange(e.target.value, "netAmount")
                   }
                 />
                 {/* <Input

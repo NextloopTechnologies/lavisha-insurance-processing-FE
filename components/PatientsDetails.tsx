@@ -3,6 +3,15 @@ import Image from "next/image";
 // add import at top
 import RateListDocs from "@/components/RateListDocs";
 import Cookies from "js-cookie";
+import { formatRaisedDate } from "@/lib/utils";
+const SETTLEMENT_MONEY_ROWS = [
+  { field: "grossAmount", label: "Gross Amount" },
+  { field: "netAmount", label: "Net Amount" },
+  { field: "discount", label: "Discount" },
+  { field: "coPay", label: "Co-Pay" },
+  { field: "paidByInsured", label: "Paid by Insured" },
+];
+
 export default function PatientDetails({ data, show }) {
   const userData = [
     ...(show?.name
@@ -27,7 +36,7 @@ export default function PatientDetails({ data, show }) {
       ? [
         {
           key: "TPA Name",
-          value: data?.tpaName,
+          value: data?.tpaName || "—",
         },
       ]
       : []),
@@ -36,7 +45,7 @@ export default function PatientDetails({ data, show }) {
       ? [
         {
           key: "Insurance company",
-          value: data?.insuranceCompany,
+          value: data?.insuranceCompany || "—",
         },
       ]
       : []),
@@ -72,8 +81,17 @@ export default function PatientDetails({ data, show }) {
 
       {show?.description && (
         <div className="col-span-2 p-4 border rounded-md bg-white">
-          <label className="text-xs text-gray-500">Description</label>
+          <label className="text-xs text-gray-500">Remark</label>
           <p className="text-sm mt-1 text-gray-700">{data?.description}</p>
+        </div>
+      )}
+      {/* entered in the discharge popup; was saved but never shown */}
+      {show?.dischargeDate && (
+        <div className="col-span-2 p-4 border rounded-md bg-white">
+          <label className="text-xs text-gray-500">Discharge Date</label>
+          <p className="text-sm mt-1 text-gray-700">
+            {data?.dateOfDischarge ? formatRaisedDate(data.dateOfDischarge) : "—"}
+          </p>
         </div>
       )}
       {show?.dischargeSummary && (
@@ -107,23 +125,15 @@ export default function PatientDetails({ data, show }) {
       )} */}
       {show?.settlementAmount && (
         <div className="col-span-2 p-4 border rounded-md bg-white">
-          <label className="text-xs text-gray-500">Total Settlement Amount</label>
-          <p className="text-sm mt-1 text-gray-700">{data?.settlementAmount}</p>
+          <label className="text-xs text-gray-500">Approved / Settled Amount</label>
+          {/* older claims may only have it under totalApproval */}
+          <p className="text-sm mt-1 text-gray-700">{data?.settlementAmount || data?.totalApproval}</p>
         </div>
       )}
       {show?.totalBill && (
         <div className="col-span-2 p-4 border rounded-md bg-white">
           <label className="text-xs text-gray-500">Total Bill</label>
           <p className="text-sm mt-1 text-gray-700">{data?.totalBill}</p>
-        </div>
-      )}
-
-      {show?.totalApproval && (
-        <div className="col-span-2 p-4 border rounded-md bg-white">
-          <label className="text-xs text-gray-500">Total Approval</label>
-          <p className="text-sm mt-1 text-gray-700">
-            {data?.totalApproval}
-          </p>
         </div>
       )}
 
@@ -144,6 +154,18 @@ export default function PatientDetails({ data, show }) {
           </p>
         </div>
       )}
+
+      {/* settlement money from the claims load; the API sends these Decimal
+          columns as strings, so they render as they come */}
+      {show?.settlementMoney &&
+        SETTLEMENT_MONEY_ROWS.map(({ field, label }) =>
+          data?.[field] === null || data?.[field] === undefined ? null : (
+            <div key={field} className="col-span-2 p-4 border rounded-md bg-white">
+              <label className="text-xs text-gray-500">{label}</label>
+              <p className="text-sm mt-1 text-gray-700">{data[field]}</p>
+            </div>
+          )
+        )}
 
 
       {show?.additionalNotes && (
