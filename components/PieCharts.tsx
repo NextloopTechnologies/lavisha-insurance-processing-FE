@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import Link from "next/link";
 
 // one colour per stage, in the API's stage order
-const COLORS = ["#3b82f6", "#f59e0b", "#8b5cf6", "#ef4444", "#14b8a6", "#6366f1", "#22c55e", "#9ca3af"];
+const COLORS = ["#3b82f6", "#f59e0b", "#8b5cf6", "#ef4444", "#14b8a6", "#6366f1", "#22c55e", "#9ca3af", "#64748b", "#ec4899"];
 
 type StageStatus = { status: string; label: string; count: number };
 type Stage = { key: string; label: string; count: number; percentage: string; statuses: StageStatus[] };

@@ -13,7 +13,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useParams, useSearchParams } from "next/navigation";
-import { getPatientById } from "@/services/patients";
 import { MultiSelect } from "@/components/MultiSelect";
 import { statusOptions } from "@/constants/menu";
 import CreateFormPopup from "@/components/CreateFormPopup";
@@ -25,6 +24,7 @@ import CreateEnhancementPopup from "@/components/CreateEnhancementPopup";
 import EnhancementDateDropdown from "@/components/EnhancementDateDropdown";
 import CreateQueryPopup from "@/components/CreateQueryPopup";
 import CreateDischargePopup from "@/components/CreateDischargePopup";
+import InvoiceRaisedPopup from "@/components/InvoiceRaisedPopup";
 import {
   filterTabsByData,
   getStatusVisibility,
@@ -75,18 +75,19 @@ const directUpdateStatus = [
   StatusType.DISCHARGE_SENT,
   StatusType.DISCHARGED,
   StatusType.SETTLEMENT_INITIATED,
-  // Larisha's invoicing: the dates and amount are captured on the Invoicing
-  // tab afterwards, so the status itself moves straight through. A status in
-  // neither of these two lists silently does nothing when picked.
-  StatusType.INVOICE_RAISED,
+  // Larisha's invoicing: settling it moves straight through; the received
+  // amount and settle date go on the Invoicing tab. A status in neither of
+  // these two lists silently does nothing when picked.
   StatusType.INVOICE_SETTLED,
 ];
-// these open a popup to capture details first (query, enhancement, discharge, settlement)
+// these open a popup to capture details first (query, enhancement, discharge,
+// settlement, and the invoice amount)
 const modalDependentStatus = [
   StatusType.QUERIED,
   StatusType.ENHANCEMENT,
   StatusType.DISCHARGE_INITIATED,
   StatusType.SETTLED,
+  StatusType.INVOICE_RAISED,
 ];
 
 /**
@@ -103,7 +104,6 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
   const [activeTab, setActiveTab] = useState(editable ? 0 : 1);
   // remounts the embedded form after a save so it reloads from the saved claim
   const [formKey, setFormKey] = useState(0);
-  const [patients, setPatients] = useState<any>([]);
   const [loading, setLoading] = useState(false);
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [filteredStatusOptions, setFilteredStatusOptions] =
@@ -149,22 +149,6 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
   const tabFromQuery = searchParams.get("tab");
   const roles = Cookies.get("user_role")?.split(",") || [];
   const isLarisha = isLarishaUser(roles);
-  const fetchPatients = async () => {
-    setLoading(true);
-    try {
-      const res = await getPatientById(id);
-      if (res?.status == 200) {
-        setPatients(res?.data);
-        setLoading(false);
-      }
-    } catch (err) {
-      setLoading(false);
-      console.error("Failed to fetch patients:", err);
-    }
-  };
-  useEffect(() => {
-    fetchPatients();
-  }, [id]);
   useEffect(() => {
     if (tabFromQuery) {
       setActiveTab(Number(tabFromQuery));
@@ -443,6 +427,18 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
             />
           )}
 
+        {/* Larisha-only, like the status that opens it */}
+        {modalProcessingStatus === StatusType.INVOICE_RAISED &&
+          openParentLevelModal && isLarisha && (
+            <InvoiceRaisedPopup
+              open={openParentLevelModal}
+              onOpenChange={setOpenParentLevelModal}
+              refNumber={claims?.refNumber}
+              onRaised={updateClaimStatusAfterModalSuccess}
+              setModalProcessingStatus={setModalProcessingStatus}
+            />
+          )}
+
         <div className="mt-6">
           {visibleTabLabels[activeTab] === "Details" && editable && (
             <>
@@ -646,6 +642,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     tpaName: false,
                     icName: false,
                     notes: false,
+                    dischargeDate: true,
                     dischargeSummary: true,
                     additionalNotes: false,
                     description: false,
@@ -689,7 +686,6 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     settlementAmount: true,
                     actualQuotedAmount: false,
                     totalBill: true,
-                    totalApproval: true,
                     tds: true,
                     deduction: true,
                     settlementMoney: true

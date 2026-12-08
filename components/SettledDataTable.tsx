@@ -218,8 +218,7 @@ export function SettledDataTable({
                 <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Assignee</th> 
               )}
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Bill</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Approval</th>
-              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Total Settled Amount</th>
+              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Approved / Settled Amount</th>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Gross Amount</th>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Net Amount</th>
               <th style={thStyle} className="border py-2 px-3 text-center text-sm font-normal whitespace-nowrap">Action</th>
@@ -261,8 +260,7 @@ export function SettledDataTable({
                       <td className="border py-2 px-3 text-sm">{row?.assignee?.name || "---"}</td>
                     )}
                     <td className="border py-2 px-3 text-sm">{row?.totalBill}</td>
-                    <td className="border py-2 px-3 text-sm">{row?.totalApproval}</td>
-                    <td className="border py-2 px-3 text-sm">{row?.settlementAmount}</td>
+                    <td className="border py-2 px-3 text-sm">{row?.settlementAmount || row?.totalApproval}</td>
                     <td className="border py-2 px-3 text-sm">{row?.grossAmount}</td>
                     <td className="border py-2 px-3 text-sm">{row?.netAmount}</td>
                     <td className="border py-2 px-3 text-sm">

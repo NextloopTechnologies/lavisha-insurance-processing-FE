@@ -48,7 +48,7 @@ export default function PatientFormDialog({
     if (open) {
       if (defaultData) {
         setName(defaultData.name);
-        setAge(defaultData.age);
+        setAge(defaultData.age ?? undefined);
         setImage(defaultData.url);
         setHospitalId(defaultData.hospitalUserId);
       } else {
@@ -97,10 +97,11 @@ export default function PatientFormDialog({
       formIsValid = false;
     }
 
-  if (!age || age < 1 || age > 100) {
-  validationErrors.age = "Age must be a number between 1 and 100.";
-  formIsValid = false;
-}
+    // age is optional; checked only when one is entered
+    if (age !== undefined && (!Number.isInteger(age) || age < 1 || age > 100)) {
+      validationErrors.age = "Age must be a number between 1 and 100.";
+      formIsValid = false;
+    }
 
     if (isAdmin && !hospitalId) {
       validationErrors.hospitalId = "Hospital is required for admin users.";
@@ -115,7 +116,8 @@ export default function PatientFormDialog({
     if (!validateForm()) {
       return;
     }
-    onSubmit({ name, age, ...fileUpload, hospitalId });
+    // null, not undefined, so clearing the age on an edit actually clears it
+    onSubmit({ name, age: age ?? null, ...fileUpload, hospitalId });
     onOpenChange(false);
   };
 
@@ -127,9 +129,9 @@ export default function PatientFormDialog({
   };
 
   const handleAgeChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = Number(e.target.value);
+    const value = e.target.value === "" ? undefined : Number(e.target.value);
     setAge(value);
-    if (value > 0) {
+    if (value === undefined || value > 0) {
       setErrors(prevErrors => ({ ...prevErrors, age: undefined }));
     }
   };
@@ -204,8 +206,8 @@ return (
             <Input
               type="number"
               id="age"
-              placeholder="Age"
-              value={age}
+              placeholder="Age (optional)"
+              value={age ?? ""}
               onChange={handleAgeChange}
               className={errors.age ? "border-red-500" : ""}
             />

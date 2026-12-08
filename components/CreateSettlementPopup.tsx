@@ -120,7 +120,8 @@ export default function CreateSettlementPopup({
       status: data.status,
       description: data.description,
       settlementSummary: data?.settlementSummary || "",
-      settlementAmount: data?.settlementAmount || "",
+      // one amount now: older claims may only have it under totalApproval
+      settlementAmount: data?.settlementAmount || data?.totalApproval || "",
       actualQuotedAmount: data?.actualQuotedAmount || "",
       preAuth: "",
       additionalNotes: data.additionalNotes || "",
@@ -227,7 +228,10 @@ export default function CreateSettlementPopup({
         settlementAmount,
         actualQuotedAmount,
         totalBill,
-        totalApproval,
+        // Total Approval and Total Settled are the same amount, entered once.
+        // Written to both columns so nothing that still reads totalApproval
+        // disagrees with what was entered.
+        totalApproval: settlementAmount,
         transactionId,
         tds,
         deduction,
@@ -303,14 +307,7 @@ export default function CreateSettlementPopup({
                   }
                 />
                 <Input
-                  placeholder="Total Approval"
-                  value={claimInputs.totalApproval}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "totalApproval")
-                  }
-                />
-                <Input
-                  placeholder="Total Settled Amount"
+                  placeholder="Approved / Settled Amount"
                   value={claimInputs.settlementAmount}
                   onChange={(e) =>
                     handleSelectChange(e.target.value, "settlementAmount")

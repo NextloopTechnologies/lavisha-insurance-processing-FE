@@ -20,6 +20,7 @@ export const STATUS_NAMES: Record<StatusType, string> = {
   [StatusType.SETTLED]: "Settled",
   [StatusType.INVOICE_RAISED]: "Invoice Raised",
   [StatusType.INVOICE_SETTLED]: "Invoice Settled",
+  [StatusType.NOT_AVAILABLE]: "Not Available",
 };
 
 /**
@@ -53,6 +54,8 @@ export const NEXT_STATUSES: Record<StatusType, StatusType[]> = {
   [StatusType.SETTLED]: [StatusType.INVOICE_RAISED],
   [StatusType.INVOICE_RAISED]: [StatusType.INVOICE_SETTLED],
   [StatusType.INVOICE_SETTLED]: [],
+  // a loaded claim with no known status: it moves on once the outcome is known
+  [StatusType.NOT_AVAILABLE]: [StatusType.SETTLED, StatusType.QUERIED, StatusType.DENIED],
 };
 
 /** The current status followed by the statuses it can move to. */

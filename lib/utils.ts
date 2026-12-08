@@ -132,6 +132,8 @@ export const statusMaxIndexMap: Record<string, number> = {
   SETTLED: 6,
   INVOICE_RAISED: 6,
   INVOICE_SETTLED: 6,
+  // loaded claims carry bill, approval and dates, so show up to Settlement
+  NOT_AVAILABLE: 5,
 };
 
 type TabVisibilityRule = {

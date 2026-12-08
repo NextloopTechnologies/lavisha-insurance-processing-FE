@@ -31,6 +31,7 @@ export default function InvoicingTab({
   const [billing, setBilling] = useState<any>(null);
   const [form, setForm] = useState({
     invoiceRaisedDate: "",
+    invoiceAmount: "",
     invoiceReceivedAmount: "",
     invoiceSettleDate: "",
   });
@@ -38,6 +39,7 @@ export default function InvoicingTab({
   const formFrom = (data: any) => ({
     invoiceRaisedDate: data?.invoiceRaisedDate ?? "",
     // the API sends its Decimal columns as strings
+    invoiceAmount: data?.invoiceAmount?.toString() ?? "",
     invoiceReceivedAmount: data?.invoiceReceivedAmount?.toString() ?? "",
     invoiceSettleDate: data?.invoiceSettleDate ?? "",
   });
@@ -62,9 +64,14 @@ export default function InvoicingTab({
   }, [refNumber]);
 
   const handleSave = async () => {
+    const invoiced = form.invoiceAmount.trim();
     const amount = form.invoiceReceivedAmount.trim();
-    if (amount !== "" && Number.isNaN(Number(amount))) {
+    if (invoiced !== "" && Number.isNaN(Number(invoiced))) {
       toast.error("Invoice amount must be a number.");
+      return;
+    }
+    if (amount !== "" && Number.isNaN(Number(amount))) {
+      toast.error("Received amount must be a number.");
       return;
     }
     if (form.invoiceRaisedDate && form.invoiceSettleDate) {
@@ -79,6 +86,7 @@ export default function InvoicingTab({
       // only send what was filled in; the API treats every field as optional
       const payload: Record<string, unknown> = {};
       if (form.invoiceRaisedDate) payload.invoiceRaisedDate = form.invoiceRaisedDate;
+      if (invoiced !== "") payload.invoiceAmount = Number(invoiced);
       if (amount !== "") payload.invoiceReceivedAmount = Number(amount);
       if (form.invoiceSettleDate) payload.invoiceSettleDate = form.invoiceSettleDate;
 
@@ -122,7 +130,7 @@ export default function InvoicingTab({
 
       {editing ? (
         <>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
             <DatePicker2
               date={form.invoiceRaisedDate ? new Date(form.invoiceRaisedDate) : undefined}
               onChange={(date) =>
@@ -132,6 +140,14 @@ export default function InvoicingTab({
                 }))
               }
               placeholder="Invoice Raised Date"
+            />
+            <InputComponent
+              placeHolder="Invoice Amount"
+              Icon={IndianRupee}
+              value={form.invoiceAmount}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, invoiceAmount: e.target.value }))
+              }
             />
             <InputComponent
               placeHolder="Invoice Received Amount"
@@ -172,8 +188,9 @@ export default function InvoicingTab({
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Field label="Invoice Raised Date" value={day(billing?.invoiceRaisedDate)} />
+          <Field label="Invoice Amount" value={money(billing?.invoiceAmount)} />
           <Field
             label="Invoice Received Amount"
             value={money(billing?.invoiceReceivedAmount)}

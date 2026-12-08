@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
-import { STATUS_LABELS } from "@/lib/utils";
+// STATUS_NAMES is what lib/utils exports as STATUS_LABELS; taken from here so the
+// export can be tested without loading the app's image assets
+import { STATUS_NAMES as STATUS_LABELS } from "@/lib/claimStatus";
 import { format } from "date-fns";
 
 type ClaimRow = {
@@ -17,6 +19,13 @@ type ClaimRow = {
   provisionalAmount?: string;
   actualQuotedAmount?: string;  // ← renamed
   totalBill?:string
+  // the approved / settled amount, entered once and kept in both columns
+  settlementAmount?: string;
+  totalApproval?: string;
+  deduction?: string;
+  tds?: string;
+  settlementDate?: string;
+  updatedSettlementDate?: string;
   externalClaimNo?: string;
   transactionId?: string;
   // Decimal columns; the API serialises these as strings
@@ -39,13 +48,18 @@ type ClaimRow = {
  * claim, and Larisha's invoicing is in a separate table that never appears in
  * a list payload at all.
  */
-export function exportClaimsToExcel(
-  claims: ClaimRow[],
-  fileName = "Claims_Report"
-) {
-  if (!claims || claims.length === 0) return;
+/** A money value as a number Excel can add up; text that is not a number is kept as it is. */
+const money = (v: string | number | null | undefined) => {
+  if (v === null || v === undefined || v === "") return "";
+  const n = Number(String(v).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : v;
+};
 
-  const rows = claims.map((claim, index) => {
+const day = (v?: string) => (v ? format(new Date(v), "yyyy/MM/dd") : "");
+
+/** One row of the Excel per claim. */
+export function claimExportRows(claims: ClaimRow[]) {
+  return claims.map((claim, index) => {
     const previousAmount = parseFloat(claim.provisionalAmount ?? "0") || 0;
     const finalAmount = parseFloat(claim.totalBill ?? "0") || 0;  // ← renamed
     const increasedAmount = finalAmount - previousAmount;
@@ -74,11 +88,16 @@ export function exportClaimsToExcel(
         ? increasedAmount
         : "",
 
-      "Gross Amount": claim.grossAmount ?? "",
-      "Net Amount": claim.netAmount ?? "",
-      "Discount": claim.discount ?? "",
-      "Co-Pay": claim.coPay ?? "",
-      "Paid by Insured": claim.paidByInsured ?? "",
+      "Approved / Settled Amount": money(claim.settlementAmount ?? claim.totalApproval),
+      "Deduction": money(claim.deduction),
+      "Discount": money(claim.discount),
+      "Co-Pay": money(claim.coPay),
+      "Paid by Insured": money(claim.paidByInsured),
+      "Gross Amount": money(claim.grossAmount),
+      "TDS": money(claim.tds),
+      "Net Amount": money(claim.netAmount),
+      "Payment Date": day(claim.settlementDate),
+      "Payment Updated Date": day(claim.updatedSettlementDate),
       "Transaction ID (UTR)": claim.transactionId ?? "",
 
       "Created Date": claim.createdAt
@@ -87,7 +106,15 @@ export function exportClaimsToExcel(
         ? format(new Date(claim.updatedAt), "yyyy/MM/dd") : "",
     };
   });
+}
 
+export function exportClaimsToExcel(
+  claims: ClaimRow[],
+  fileName = "Claims_Report"
+) {
+  if (!claims || claims.length === 0) return;
+
+  const rows = claimExportRows(claims);
   const worksheet = XLSX.utils.json_to_sheet(rows);
 
   const colKeys = Object.keys(rows[0]);
