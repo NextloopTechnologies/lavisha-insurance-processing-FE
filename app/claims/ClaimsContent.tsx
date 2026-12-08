@@ -8,7 +8,7 @@ import { deleteClaims, getClaimsByParams } from "@/services/claims";
 import { format } from "date-fns";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import Cookies from "js-cookie";
+import { useRoles } from "@/lib/roles";
 import { getUsersDropdown } from "@/services/users";
 import { getComments } from "@/services/comments";
 
@@ -37,7 +37,8 @@ export default function ClaimsContent() {
   const searchParams = useSearchParams();
   const patientNameFromQuery = searchParams.get("patientName") || "";
 
-  const roles = Cookies.get("user_role")?.split(",") || [];
+  const roles = useRoles(); // read after mount, so the server and browser render the same table
+  const isLarishaStaff = roles.includes("ADMIN") || roles.includes("SUPER_ADMIN");
 
   // ✅ Ensure client-only rendering after mount
   useEffect(() => {
@@ -57,9 +58,10 @@ export default function ClaimsContent() {
     }
   };
 
+  // assignees are Larisha's staff; a hospital user may not list them (the API answers 403)
   useEffect(() => {
-    fetchUsersDropdown();
-  }, []);
+    if (isLarishaStaff) fetchUsersDropdown();
+  }, [isLarishaStaff]);
 
   const getSearchData = (value, name) => {
     setSearchData((prev) => ({ ...prev, [name]: value }));

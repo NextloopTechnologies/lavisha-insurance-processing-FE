@@ -98,13 +98,20 @@ const handleCreateClaim = async (value = null) => {
     }
   } catch (error) {
     console.error("Upload error:", error);
-    toast.error("Failed to create claim. Please try again.");
+    // the API refuses a claim with no documents, before saving anything
+    const apiMessage = (error as any)?.response?.data?.message;
+    toast.error(
+      apiMessage === "Add at least one document to the claim"
+        ? "Add at least one document before creating the claim."
+        : "Failed to create claim. Please try again.",
+    );
   } finally {
     setLoading(false);
   }
 };
 
   const fetchClaims = async () => {
+    if (!id) return; // a new claim: nothing to load (this used to request /claims/undefined)
     try {
       const res = await getClaimsById(id);
       if (res?.status == 200) {

@@ -9,7 +9,7 @@ const InputComponent = ({ value, onChange, placeHolder,Icon }) => {
       <Input
         placeholder={placeHolder}
         className="pl-1 w-full h-full py-0 bg-transparent border-none focus-visible:ring-0 shadow-none placeholder:text-black placeholder:font-semibold" 
-        value={value}
+        value={value ?? ""}
         onChange={onChange}
       />
     </div>

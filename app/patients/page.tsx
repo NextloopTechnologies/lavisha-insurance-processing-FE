@@ -18,7 +18,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import Link from "next/link";
 import Avtar from "@/components/Avtar";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
+import { useRoles } from "@/lib/roles";
 import User from "../user/page";
 
 export default function Patients() {
@@ -119,7 +119,7 @@ export default function Patients() {
   
 };
 
-  const roles = Cookies.get("user_role")?.split(",") || []; 
+  const roles = useRoles(); // read after mount, so the server and browser render the same page
   const isUserAdminOrSuperAdmin = roles?.includes("ADMIN") || roles?.includes("SUPER_ADMIN");
 
 
@@ -137,9 +137,10 @@ export default function Patients() {
     }
   };
 
+  // only Larisha's staff pick a hospital; a hospital user may not list them (the API answers 403)
   useEffect(() => {
-    fetchHospitalsDropdown();
-  }, []);
+    if (isUserAdminOrSuperAdmin) fetchHospitalsDropdown();
+  }, [isUserAdminOrSuperAdmin]);
 
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -285,7 +286,7 @@ export default function Patients() {
                   {patient.name}
                 </div>
                 <div className="text-gray-600 mb-10">
-                  Age: {patient.age} year
+                  Age: {patient.age ?? "—"}{patient.age != null && " year"}
                 </div>
 
                 {/* View Claims Button */}

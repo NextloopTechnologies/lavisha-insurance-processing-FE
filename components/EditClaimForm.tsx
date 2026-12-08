@@ -70,6 +70,7 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
   const [claims, setClaims] = useState<any>(claim ?? null);
   const [isClaimAssigned, setIsClaimAssigned] = useState<boolean>(false);
   const [initialHospitalId, setInitialHospitalId] = useState("");
+  const [initialHospitalName, setInitialHospitalName] = useState("");
   // start from the claim when the workspace passes one in, so a remount after a save never
   // renders a blank form (blank status would briefly show "Save as Draft")
   const [claimInputs, setClaimInputs] = useState<any>(() =>
@@ -145,6 +146,13 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
       } catch (error) {
         setLoading(false);
         console.error("Upload error:", error);
+        // the API refuses a claim with no documents, before saving anything
+        const apiMessage = (error as any)?.response?.data?.message;
+        toast.error(
+          apiMessage === "Add at least one document to the claim"
+            ? "Add at least one document before creating the claim."
+            : "Failed to create claim. Please try again.",
+        );
       } finally {
          setLoading(false);
       }
@@ -178,6 +186,7 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
 
       if (claims.patient?.hospital?.id) {
     setInitialHospitalId(claims.patient.hospital.id);
+    setInitialHospitalName(claims.patient.hospital.name ?? "");
   }
   }, [claims?.id]);
 
@@ -201,6 +210,7 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
         setClaimInputs={setClaimInputs}
         isEditMode={!!claims}
         initialHospitalId={initialHospitalId}
+        initialHospitalName={initialHospitalName}
         embedded={embedded}
       />
     </>

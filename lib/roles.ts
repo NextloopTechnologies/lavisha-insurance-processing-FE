@@ -1,4 +1,5 @@
 import Cookies from "js-cookie";
+import { useEffect, useState } from "react";
 
 /**
  * Roles from the `user_role` cookie the login flow sets.
@@ -17,3 +18,14 @@ export const isLarishaUser = (roles: string[] = currentRoles()): boolean =>
 
 export const isHospitalUser = (roles: string[] = currentRoles()): boolean =>
   roles.includes("HOSPITAL") || roles.includes("HOSPITAL_MANAGER");
+
+/**
+ * The roles, read after the first render. Use this instead of `currentRoles()`
+ * for anything a page renders: the server has no cookies, so reading them during
+ * render makes the server and browser HTML differ (a hydration error).
+ */
+export const useRoles = (): string[] => {
+  const [roles, setRoles] = useState<string[]>([]);
+  useEffect(() => setRoles(currentRoles()), []);
+  return roles;
+};

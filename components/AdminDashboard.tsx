@@ -61,9 +61,11 @@ const AdminDashboard: React.FC<Props> = ({
     }
   };
 
+  // the hospital filter is Larisha's; a hospital user may not list hospitals (the API answers 403)
+  const isLarishaStaff = roles?.includes("ADMIN") || roles?.includes("SUPER_ADMIN");
   useEffect(() => {
-    fetchUsersDropdown();
-  }, []);
+    if (isLarishaStaff) fetchUsersDropdown();
+  }, [isLarishaStaff]);
 
   let adminChartData = [
     { name: ADMIN_CHART.threeMonths, count: dashboardData.threeMonths },
