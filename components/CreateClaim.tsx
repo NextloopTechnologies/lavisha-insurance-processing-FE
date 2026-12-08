@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import Cookies from "js-cookie";
+import { useRoles } from "@/lib/roles";
 import { toast } from "sonner";
 import {
   Select,
@@ -52,6 +52,7 @@ export default function CreateClaim({
   setClaimInputs,
   isEditMode = false,
   initialHospitalId = "",
+  initialHospitalName = "",
   embedded = false, // inside the claim workspace tab: no full-height scroll area, buttons in the flow
 }) {
   const [patients, setPatients] = useState([]);
@@ -61,23 +62,31 @@ export default function CreateClaim({
   const [openPatientDialog, setOpenPatientDialog] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [hospitals, setHospitals] = useState([]);
+  // the dropdown lists the 20 newest hospitals (or a search): keep the claim's own
+  // hospital in it, or editing an older hospital's claim shows a blank hospital
+  const hospitalOptions =
+    initialHospitalId && initialHospitalName && !hospitals.some((h) => h.id === initialHospitalId)
+      ? [{ id: initialHospitalId, name: initialHospitalName }, ...hospitals]
+      : hospitals;
   const [hospitalSearch, setHospitalSearch] = useState("");
   const [hospitalSearchLoading, setHospitalSearchLoading] = useState(false);
   const [debouncedHospitalSearchTerm, setDebouncedHospitalSearchTerm] = useState("");
   const [selectedHospitalId, setSelectedHospitalId] = useState("");
   const [openHospitalDialog, setOpenHospitalDialog] = useState(false);
   const [newHospitalUser, setNewHospitalUser] = useState(null);
-  // Description is optional and hidden by default; shown when toggled or already filled.
+  // Remark (the API's `description`) is optional and hidden by default;
+  // shown when toggled or already filled.
   const [showDescription, setShowDescription] = useState(false);
 
   const router = useRouter();
   const params = useParams();
   const id = params.id;
-  const roles = Cookies.get("user_role")?.split(",") || [];
+  // read after mount, so the server and the browser render the same form (no hydration error)
+  const roles = useRoles();
   const isUserAdminOrSuperAdmin = roles?.includes("ADMIN") || roles?.includes("SUPER_ADMIN");
   const isHospitalRole = roles?.includes("HOSPITAL") || roles?.includes("HOSPITAL_MANAGER");
-  const loggedInUserId =
-    typeof window !== "undefined" ? localStorage.getItem("userId") ?? "" : "";
+  const [loggedInUserId, setLoggedInUserId] = useState("");
+  useEffect(() => setLoggedInUserId(localStorage.getItem("userId") ?? ""), []);
 
   // ── 1 Sync hospitalId from initialHospitalId (edit mode) or role ──
   useEffect(() => {
@@ -86,14 +95,14 @@ export default function CreateClaim({
     } else if (initialHospitalId) {
       setSelectedHospitalId(initialHospitalId);
     }
-  }, [initialHospitalId]); // re-fires when API data arrives
+  }, [initialHospitalId, isHospitalRole, loggedInUserId]); // re-fires when API data or the role arrives
 
   // ── 2 Auto-select first hospital in create mode (admin only) ──
   useEffect(() => {
     if (!isEditMode && isUserAdminOrSuperAdmin && hospitals.length > 0 && !selectedHospitalId) {
       setSelectedHospitalId(hospitals[0]?.id);
     }
-  }, [hospitals]);
+  }, [hospitals, isUserAdminOrSuperAdmin]);
 
   // ── 3 Fetch patients when search or hospital changes ──
   useEffect(() => {
@@ -121,9 +130,10 @@ export default function CreateClaim({
   }, [hospitalSearch]);
 
   // ── Fetch hospitals (on search change) ──
+  // only Larisha's staff pick a hospital; a hospital user may not list them (the API answers 403)
   useEffect(() => {
-    fetchHospitalsDropdown();
-  }, [debouncedHospitalSearchTerm]);
+    if (isUserAdminOrSuperAdmin) fetchHospitalsDropdown();
+  }, [debouncedHospitalSearchTerm, isUserAdminOrSuperAdmin]);
 
   const handleSelectChange = (value: string | boolean, name: string) => {
     setClaimInputs((prev) => ({ ...prev, [name]: value }));
@@ -290,8 +300,8 @@ export default function CreateClaim({
                   )}
                   {hospitalSearchLoading ? (
                     <div className="text-sm text-gray-400 px-2 py-1">Loading...</div>
-                  ) : hospitals.length ? (
-                    hospitals.map((hospital) => (
+                  ) : hospitalOptions.length ? (
+                    hospitalOptions.map((hospital) => (
                       <SelectItem key={hospital.id} value={hospital.id}>
                         {hospital.name}
                       </SelectItem>
@@ -448,9 +458,9 @@ export default function CreateClaim({
         <div className="my-4">
           {showDescription || claimInputs.description ? (
             <textarea
-              value={claimInputs.description}
+              value={claimInputs.description ?? ""}
               onChange={(e) => handleSelectChange(e.target.value, "description")}
-              placeholder="Description"
+              placeholder="Remark"
               className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
             />
           ) : (
@@ -459,7 +469,7 @@ export default function CreateClaim({
               onClick={() => setShowDescription(true)}
               className="flex items-center gap-1 text-sm font-semibold text-blue-600 hover:underline"
             >
-              <Plus className="w-4 h-4" /> Add description
+              <Plus className="w-4 h-4" /> Add remark
             </button>
           )}
         </div>
@@ -495,6 +505,14 @@ export default function CreateClaim({
             Icon={UserIcon}
             value={claimInputs.provisionalAmount}
             onChange={(e) => handleSelectChange(e.target.value, "provisionalAmount")}
+          />
+          {/* the client's own claim identifier, separate from our refNumber;
+              not unique -- their data repeats it */}
+          <InputComponent
+            placeHolder="Claim Number (External)"
+            Icon={UserIcon}
+            value={claimInputs.externalClaimNo}
+            onChange={(e) => handleSelectChange(e.target.value, "externalClaimNo")}
           />
         </div>
 

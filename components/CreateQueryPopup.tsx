@@ -157,6 +157,11 @@ export default function CreateQueryPopup({
       } = queryInputs;
 
       const documents = collectDocuments(queryInputs, QUERY_DOC_TYPES);
+      // the API refuses a new query with no documents; say so before sending
+      if (!selectedQuery?.id && documents.length === 0) {
+        toast.error("Add at least one document before creating the query.");
+        return;
+      }
 
       const payload = {
         ...others,

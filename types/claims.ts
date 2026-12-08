@@ -11,7 +11,13 @@ export enum StatusType {
     DISCHARGE_SENT = 'DISCHARGE_SENT',
     DISCHARGED = 'DISCHARGED', // shown as "Discharge Approved"
     SETTLEMENT_INITIATED = 'SETTLEMENT_INITIATED',
-    SETTLED = 'SETTLED'
+    SETTLED = 'SETTLED',
+    // Larisha's own invoicing, after the claim itself is settled. The API masks
+    // both of these to SETTLED for hospital users, so a hospital never sees them.
+    INVOICE_RAISED = 'INVOICE_RAISED',
+    INVOICE_SETTLED = 'INVOICE_SETTLED',
+    // status not known, payment not received (historical claims from the load)
+    NOT_AVAILABLE = 'NOT_AVAILABLE'
 }
 
 export type StatusMetaDataType = {

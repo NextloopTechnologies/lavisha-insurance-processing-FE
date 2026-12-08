@@ -1,6 +1,6 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import Cookies from "js-cookie";
+import { useRoles } from "@/lib/roles";
 import SidebarLayout from "@/components/SidebarLayout";
 import { getDashboardByDate } from "@/services/dashboard";
 import AdminDashboard from "@/components/AdminDashboard";
@@ -26,12 +26,12 @@ const Dashboard = () => {
     setSelectHospital(value);
   };
 
-  const roles = Cookies.get("user_role")?.split(",") || []; // supports multiple roles
+  // read after mount: the server has no cookies, so reading them during render
+  // gave the server an empty dashboard and the browser a full one (a hydration mismatch)
+  const roles = useRoles();
 
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      setLoggedInUserName(localStorage.getItem("userName"));
-    }
+    setLoggedInUserName(localStorage.getItem("userName"));
   }, []);
 
   const fetchDashboardData = async () => {

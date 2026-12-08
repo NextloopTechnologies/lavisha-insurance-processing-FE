@@ -8,7 +8,7 @@ import { deleteClaims, getClaimsByParams } from "@/services/claims";
 import { format } from "date-fns";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import Cookies from "js-cookie";
+import { useRoles } from "@/lib/roles";
 import { SettledDataTable } from "@/components/SettledDataTable";
 
 export default function SettlementsContent() {
@@ -28,7 +28,7 @@ export default function SettlementsContent() {
   const getSearchData = (value, name) => {
     setSearchData((prev) => ({ ...prev, [name]: value }));
   };
-  const roles = Cookies.get("user_role")?.split(",") || []; // supports multiple roles
+  const roles = useRoles(); // read after mount, so the server and browser render the same table
 
   const searchParams = useSearchParams();
   const patientNameFromQuery = searchParams.get("patientName");

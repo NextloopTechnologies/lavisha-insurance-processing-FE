@@ -30,11 +30,11 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { MultiSelect } from "./MultiSelect";
 import Link from "next/link";
-import { statusOptions } from "@/constants/menu";
+
 import DeletePopup from "./DeletePopup";
 import { StatusType } from "@/types/claims";
 import { format } from "date-fns";
-import { STATUS_LABELS } from "@/lib/utils";
+import { STATUS_LABELS, claimStatusFilterOptions } from "@/lib/utils";
 import AssigneeDropdown from "./AssigneeDropdown";
 import { UserRole } from "@/types/comments";
 import {
@@ -66,6 +66,7 @@ type DATA = {
   description?: string;
   claimId: string;
   refNumber?: string;
+  externalClaimNo?: string;
   isPreAuth: string;
   tpaName?: string;
   insuranceCompany?: string;
@@ -351,7 +352,7 @@ export function DataTable({
           <MultiSelect
             mode="multi"
             selectedStatuses={selectedStatuses}
-            status={statusOptions}
+            status={claimStatusFilterOptions()}
             toggleStatus={toggleStatus}
             setSelectedStatuses={setSelectedStatuses}
           />
@@ -406,6 +407,7 @@ export function DataTable({
                 </th>
               )}
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Claim ID</th>
+              <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Claim No (External)</th>
               {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Description</th> */}
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Status</th>
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">TAT Clock</th>
@@ -433,6 +435,7 @@ export function DataTable({
                       <td className="border py-2 px-3 text-sm">{row?.patient?.hospital?.name || "---"}</td>
                     )}
                     <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.refNumber}</td>
+                    <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.externalClaimNo}</td>
                     {/* <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>

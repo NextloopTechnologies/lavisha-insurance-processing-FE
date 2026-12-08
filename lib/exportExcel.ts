@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
-import { STATUS_LABELS } from "@/lib/utils";
+// STATUS_NAMES is what lib/utils exports as STATUS_LABELS; taken from here so the
+// export can be tested without loading the app's image assets
+import { STATUS_NAMES as STATUS_LABELS } from "@/lib/claimStatus";
 import { format } from "date-fns";
 
 type ClaimRow = {
@@ -17,6 +19,21 @@ type ClaimRow = {
   provisionalAmount?: string;
   actualQuotedAmount?: string;  // ← renamed
   totalBill?:string
+  // the approved / settled amount, entered once and kept in both columns
+  settlementAmount?: string;
+  totalApproval?: string;
+  deduction?: string;
+  tds?: string;
+  settlementDate?: string;
+  updatedSettlementDate?: string;
+  externalClaimNo?: string;
+  transactionId?: string;
+  // Decimal columns; the API serialises these as strings
+  grossAmount?: string;
+  netAmount?: string;
+  discount?: string;
+  coPay?: string;
+  paidByInsured?: string;
   patient: {
     name?: string;
     hospital?: {
@@ -25,13 +42,24 @@ type ClaimRow = {
   };
 };
 
-export function exportClaimsToExcel(
-  claims: ClaimRow[],
-  fileName = "Claims_Report"
-) {
-  if (!claims || claims.length === 0) return;
+/**
+ * Exports exactly the rows the claims list returned, so it inherits that
+ * endpoint's masking: a hospital user's export shows "Settled" for an invoiced
+ * claim, and Larisha's invoicing is in a separate table that never appears in
+ * a list payload at all.
+ */
+/** A money value as a number Excel can add up; text that is not a number is kept as it is. */
+const money = (v: string | number | null | undefined) => {
+  if (v === null || v === undefined || v === "") return "";
+  const n = Number(String(v).replace(/,/g, ""));
+  return Number.isFinite(n) ? n : v;
+};
 
-  const rows = claims.map((claim, index) => {
+const day = (v?: string) => (v ? format(new Date(v), "yyyy/MM/dd") : "");
+
+/** One row of the Excel per claim. */
+export function claimExportRows(claims: ClaimRow[]) {
+  return claims.map((claim, index) => {
     const previousAmount = parseFloat(claim.provisionalAmount ?? "0") || 0;
     const finalAmount = parseFloat(claim.totalBill ?? "0") || 0;  // ← renamed
     const increasedAmount = finalAmount - previousAmount;
@@ -39,6 +67,7 @@ export function exportClaimsToExcel(
     return {
       "Sr. No": index + 1,
       "Claim ID": claim.refNumber ?? "",
+      "Claim No (External)": claim.externalClaimNo ?? "",
       "Patient Name": claim.patient?.name ?? "",
       "Hospital Name": claim.patient?.hospital?.name ?? "",
       Status: STATUS_LABELS[claim.status] ?? claim.status ?? "",
@@ -50,6 +79,7 @@ export function exportClaimsToExcel(
       "Discharge Date": claim.dateOfDischarge
         ? format(new Date(claim.dateOfDischarge), "yyyy/MM/dd") : "",
       "Diagnosis": claim.diagnosis ?? "",
+      "Remark": claim.description ?? "",
       "Previous Amount": previousAmount || "",
       "Final Amount": finalAmount || "",
 
@@ -58,13 +88,33 @@ export function exportClaimsToExcel(
         ? increasedAmount
         : "",
 
+      "Approved / Settled Amount": money(claim.settlementAmount ?? claim.totalApproval),
+      "Deduction": money(claim.deduction),
+      "Discount": money(claim.discount),
+      "Co-Pay": money(claim.coPay),
+      "Paid by Insured": money(claim.paidByInsured),
+      "Gross Amount": money(claim.grossAmount),
+      "TDS": money(claim.tds),
+      "Net Amount": money(claim.netAmount),
+      "Payment Date": day(claim.settlementDate),
+      "Payment Updated Date": day(claim.updatedSettlementDate),
+      "Transaction ID (UTR)": claim.transactionId ?? "",
+
       "Created Date": claim.createdAt
         ? format(new Date(claim.createdAt), "yyyy/MM/dd") : "",
       "Updated Date": claim.updatedAt
         ? format(new Date(claim.updatedAt), "yyyy/MM/dd") : "",
     };
   });
+}
 
+export function exportClaimsToExcel(
+  claims: ClaimRow[],
+  fileName = "Claims_Report"
+) {
+  if (!claims || claims.length === 0) return;
+
+  const rows = claimExportRows(claims);
   const worksheet = XLSX.utils.json_to_sheet(rows);
 
   const colKeys = Object.keys(rows[0]);

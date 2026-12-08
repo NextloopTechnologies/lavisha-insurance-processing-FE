@@ -13,7 +13,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useParams, useSearchParams } from "next/navigation";
-import { getPatientById } from "@/services/patients";
 import { MultiSelect } from "@/components/MultiSelect";
 import { statusOptions } from "@/constants/menu";
 import CreateFormPopup from "@/components/CreateFormPopup";
@@ -25,6 +24,7 @@ import CreateEnhancementPopup from "@/components/CreateEnhancementPopup";
 import EnhancementDateDropdown from "@/components/EnhancementDateDropdown";
 import CreateQueryPopup from "@/components/CreateQueryPopup";
 import CreateDischargePopup from "@/components/CreateDischargePopup";
+import InvoiceRaisedPopup from "@/components/InvoiceRaisedPopup";
 import {
   filterTabsByData,
   getStatusVisibility,
@@ -33,8 +33,10 @@ import {
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
 import EditClaimForm from "@/components/EditClaimForm";
+import InvoicingTab from "@/components/InvoicingTab";
+import { isLarishaUser } from "@/lib/roles";
 
-const allTabLabels = [
+const baseTabLabels = [
   "Details",
   "Comments/History",
   "Queried",
@@ -42,6 +44,14 @@ const allTabLabels = [
   "Discharge",
   "Settlement",
 ];
+
+/**
+ * Invoicing is Larisha's own and sits after Settlement, so a hospital user's
+ * tab list simply does not contain it -- statusMaxIndexMap can reach index 6
+ * for a settled claim and the slice stops at Settlement for them anyway.
+ */
+const tabLabelsFor = (larisha: boolean) =>
+  larisha ? [...baseTabLabels, "Invoicing"] : baseTabLabels;
 
 // tab to open after a status change (falls back to the first tab)
 const statusToTabLabel: Record<string, string> = {
@@ -53,6 +63,8 @@ const statusToTabLabel: Record<string, string> = {
   DISCHARGED: "Discharge",
   SETTLEMENT_INITIATED: "Discharge",
   SETTLED: "Settlement",
+  INVOICE_RAISED: "Invoicing",
+  INVOICE_SETTLED: "Invoicing",
 };
 
 const directUpdateStatus = [
@@ -63,13 +75,19 @@ const directUpdateStatus = [
   StatusType.DISCHARGE_SENT,
   StatusType.DISCHARGED,
   StatusType.SETTLEMENT_INITIATED,
+  // Larisha's invoicing: settling it moves straight through; the received
+  // amount and settle date go on the Invoicing tab. A status in neither of
+  // these two lists silently does nothing when picked.
+  StatusType.INVOICE_SETTLED,
 ];
-// these open a popup to capture details first (query, enhancement, discharge, settlement)
+// these open a popup to capture details first (query, enhancement, discharge,
+// settlement, and the invoice amount)
 const modalDependentStatus = [
   StatusType.QUERIED,
   StatusType.ENHANCEMENT,
   StatusType.DISCHARGE_INITIATED,
   StatusType.SETTLED,
+  StatusType.INVOICE_RAISED,
 ];
 
 /**
@@ -86,7 +104,6 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
   const [activeTab, setActiveTab] = useState(editable ? 0 : 1);
   // remounts the embedded form after a save so it reloads from the saved claim
   const [formKey, setFormKey] = useState(0);
-  const [patients, setPatients] = useState<any>([]);
   const [loading, setLoading] = useState(false);
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
   const [filteredStatusOptions, setFilteredStatusOptions] =
@@ -131,22 +148,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
   const statusFromQuery = searchParams.get("showStatus");
   const tabFromQuery = searchParams.get("tab");
   const roles = Cookies.get("user_role")?.split(",") || [];
-  const fetchPatients = async () => {
-    setLoading(true);
-    try {
-      const res = await getPatientById(id);
-      if (res?.status == 200) {
-        setPatients(res?.data);
-        setLoading(false);
-      }
-    } catch (err) {
-      setLoading(false);
-      console.error("Failed to fetch patients:", err);
-    }
-  };
-  useEffect(() => {
-    fetchPatients();
-  }, [id]);
+  const isLarisha = isLarishaUser(roles);
   useEffect(() => {
     if (tabFromQuery) {
       setActiveTab(Number(tabFromQuery));
@@ -174,7 +176,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
       setSelectedStatuses(currentStatus);
       setFilteredStatusOptions(getStatusVisibility(currentStatus));
       const maxIndex = statusMaxIndexMap[currentStatus];
-      let tabs = allTabLabels.slice(0, maxIndex + 1);
+      let tabs = tabLabelsFor(isLarisha).slice(0, maxIndex + 1);
       tabs = filterTabsByData(tabs, res?.data);
       setVisibleTabLabels(tabs);
       // only if it is coming from update status modal
@@ -425,6 +427,18 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
             />
           )}
 
+        {/* Larisha-only, like the status that opens it */}
+        {modalProcessingStatus === StatusType.INVOICE_RAISED &&
+          openParentLevelModal && isLarisha && (
+            <InvoiceRaisedPopup
+              open={openParentLevelModal}
+              onOpenChange={setOpenParentLevelModal}
+              refNumber={claims?.refNumber}
+              onRaised={updateClaimStatusAfterModalSuccess}
+              setModalProcessingStatus={setModalProcessingStatus}
+            />
+          )}
+
         <div className="mt-6">
           {visibleTabLabels[activeTab] === "Details" && editable && (
             <>
@@ -628,6 +642,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     tpaName: false,
                     icName: false,
                     notes: false,
+                    dischargeDate: true,
                     dischargeSummary: true,
                     additionalNotes: false,
                     description: false,
@@ -671,9 +686,9 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     settlementAmount: true,
                     actualQuotedAmount: false,
                     totalBill: true,
-                    totalApproval: true,
                     tds: true,
-                    deduction: true
+                    deduction: true,
+                    settlementMoney: true
                   }}
                 />
                 <DocumentDetails
@@ -682,6 +697,14 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                 />
               </>
             </div>
+          )}
+          {/* isLarisha is already why this tab is in the list; the check is here
+              too so the data cannot render if the list is ever built elsewhere */}
+          {visibleTabLabels[activeTab] === "Invoicing" && isLarisha && (
+            <InvoicingTab
+              refNumber={claims?.refNumber}
+              readOnly={Boolean(statusFromQuery)}
+            />
           )}
         </div>
       </div>
