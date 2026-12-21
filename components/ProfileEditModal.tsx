@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { CloudUpload, Folder, UserIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { TextAreaField } from "./Field";
 import InputComponent from "./InputComponent";
 import { bulkDeleteFiles, uploadFiles, DOCUMENT_FILE_ACCEPT } from "@/services/files";
 import { updateProfile } from "@/services/profile";
@@ -218,7 +219,7 @@ export function ProfileEditModal({
           </div>
 
           {/* Name */}
-          <div className="w-full">
+          <div className="w-full pt-2">
             <InputComponent
               placeHolder={!isAdminOrSuperAdmin ? "Hospital Name" : "Admin Name"}
               Icon={UserIcon}
@@ -228,13 +229,12 @@ export function ProfileEditModal({
           </div>
 
           {/* Address */}
-          <div className="my-4">
+          <div className="my-5">
             {!isAdminOrSuperAdmin && (
-              <textarea
+              <TextAreaField
+                label="Address"
                 value={profileInput.address}
                 onChange={(e) => handleInputChange(e.target.value, "address")}
-                placeholder="Address"
-                className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
               />
             )}
           </div>

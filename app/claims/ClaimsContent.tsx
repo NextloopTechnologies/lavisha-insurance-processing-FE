@@ -1,50 +1,50 @@
 "use client";
 
 import { DataTable } from "@/components/DataTable";
-import DeletePopup from "@/components/DeletePopup";
-import LoadingOverlay from "@/components/LoadingOverlay";
 import SidebarLayout from "@/components/SidebarLayout";
-import { deleteClaims, getClaimsByParams } from "@/services/claims";
-import { format } from "date-fns";
-import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { useRoles } from "@/lib/roles";
+import ClaimsUploadDialog from "@/components/ClaimsUploadDialog";
+import { deleteClaims, getClaimsByParams, getClaimsForExport } from "@/services/claims";
+import { useEffect, useRef, useState } from "react";
 import { getUsersDropdown } from "@/services/users";
+import LoadingOverlay from "@/components/LoadingOverlay";
+import DeletePopup from "@/components/DeletePopup";
 import { getComments } from "@/services/comments";
+import { useRoles, isLarishaUser } from "@/lib/roles";
+import { useListUrl, saveSearch, savedSearch } from "@/lib/listUrl";
+import { exportClaimsToExcel } from "@/lib/exportExcel";
+import { apiMessage } from "@/lib/apiError";
+import { format } from "date-fns";
+import { toast } from "sonner";
+
+const PATH = "/claims";
+const PAGE_SIZE = 10;
 
 export default function ClaimsContent() {
-  const [mounted, setMounted] = useState(false); // ✅ important
-
-  const [loading, setLoading] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [loggedInUserRole, setLoggedInUserRole] = useState<string | null>(null);
   const [claims, setClaims] = useState([]);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [loading, setLoading] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [openUpload, setOpenUpload] = useState(false);
   const [total, setTotal] = useState(1);
-
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  const [searchData, setSearchData] = useState({
-    selectedStatuses: [],
-    selectedDate: "",
-    debouncedSearchTerm: "",
-  });
-
   const [users, setUsers] = useState([]);
-  const [loggedInUserRole, setLoggedInUserRole] = useState<string | null>(null);
-  const [commentsCountMap, setCommentsCountMap] = useState({});
-
-  const searchParams = useSearchParams();
-  const patientNameFromQuery = searchParams.get("patientName") || "";
+  const [commentsCountMap, setCommentsCountMap] = useState<{ [key: string]: number }>({});
+  const [search, setSearch] = useState("");
+  const { params, page, setPage, setParams } = useListUrl();
+  const status = params.get("status") ?? "";
+  const date = params.get("date") ?? "";
+  const latestRequest = useRef(0);
 
   const roles = useRoles(); // read after mount, so the server and browser render the same table
-  const isLarishaStaff = roles.includes("ADMIN") || roles.includes("SUPER_ADMIN");
+  const isLarishaStaff = isLarishaUser(roles);
 
-  // ✅ Ensure client-only rendering after mount
+  // the browser's own storage is read after mount for the same reason
   useEffect(() => {
-    setMounted(true);
-
+    setSearch(savedSearch(PATH));
     setLoggedInUserRole(localStorage.getItem("userRole"));
+    setMounted(true);
   }, []);
 
   const fetchUsersDropdown = async () => {
@@ -63,61 +63,60 @@ export default function ClaimsContent() {
     if (isLarishaStaff) fetchUsersDropdown();
   }, [isLarishaStaff]);
 
-  const getSearchData = (value, name) => {
-    setSearchData((prev) => ({ ...prev, [name]: value }));
-  };
+  /** The filters on screen, as the API takes them. */
+  const filters = (): Record<string, string> => ({
+    ...(search && { patientName: search, hospitalName: search, refNumber: search }),
+    ...(status && { status }),
+    ...(date && { createdFrom: date }),
+  });
 
   const fetchClaims = async () => {
+    const request = ++latestRequest.current;
     setLoading(true);
     try {
-      const query: any = {
-        skip: (page - 1) * pageSize,
-        take: pageSize,
+      const res = await getClaimsByParams({
+        skip: (page - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
         sortBy: "createdAt",
         sortOrder: "desc",
-      };
-
-      if (searchData.debouncedSearchTerm) {
-      query.patientName = searchData.debouncedSearchTerm;
-      query.hospitalName = searchData.debouncedSearchTerm;
-      query.refNumber = searchData.debouncedSearchTerm;
-      }
-      if (searchData.selectedStatuses.length > 0) {
-        query.status = searchData.selectedStatuses.join(",");
-      }
-      if (searchData.selectedDate) {
-        query.createdFrom = format(
-          new Date(searchData.selectedDate),
-          "yyyy-MM-dd"
-        );
-      }
-
-      const res = await getClaimsByParams(query);
-      if (res?.status === 200) {
+        ...filters(),
+      });
+      // a slower, older request must not replace what a newer one brought
+      if (res?.status === 200 && request === latestRequest.current) {
+        const pages = Math.max(1, Math.ceil(res.data.total / PAGE_SIZE));
         setClaims(res.data.data);
-        // setTotal(Math.ceil(res.data.total / pageSize));
-        setTotal(Math.max(1, Math.ceil(res.data.total / pageSize)));
-
+        setTotal(pages);
+        if (page > pages) setPage(pages);
       }
     } catch (err) {
       console.error("Failed to fetch claims:", err);
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (patientNameFromQuery) {
-      setSearchData((prev) => ({
-        ...prev,
-        debouncedSearchTerm: patientNameFromQuery,
-      }));
-    }
-  }, [patientNameFromQuery]);
+    if (mounted) fetchClaims();
+  }, [mounted, page, status, date, search]);
 
-  useEffect(() => {
-    fetchClaims();
-  }, [page, pageSize, searchData]);
+  const handleSearch = (text: string) => {
+    saveSearch(PATH, text);
+    setSearch(text);
+    setPage(1);
+  };
+
+  const handleDownload = async () => {
+    setDownloading(true);
+    try {
+      const { data } = await getClaimsForExport(filters());
+      if (data.length) exportClaimsToExcel(data, isLarishaStaff);
+      else toast.info("There are no claims to download.");
+    } catch (error) {
+      toast.error(apiMessage(error, "Could not download the claims. Please try again."));
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   // ✅ FIX: batch comment fetching
   useEffect(() => {
@@ -180,15 +179,32 @@ export default function ClaimsContent() {
           page={page}
           setPage={setPage}
           total={total}
-          sortByClaim={() => {}}
           handleDeleteClaim={handleDeleteClaim}
-          getSearchData={getSearchData}
-          initialSearchTerm={patientNameFromQuery}
+          search={search}
+          onSearch={handleSearch}
+          statuses={status ? status.split(",") : []}
+          onStatusesChange={(next) => setParams({ status: next.join(",") })}
+          date={date && !Number.isNaN(Date.parse(date)) ? new Date(`${date}T00:00:00`) : undefined}
+          onDateChange={(next) => setParams({ date: next ? format(next, "yyyy-MM-dd") : null })}
+          onDownload={handleDownload}
+          downloading={downloading}
+          onUpload={isLarishaStaff ? () => setOpenUpload(true) : undefined}
           roles={roles}
           setClaims={setClaims}
           users={users}
           commentsCountMap={commentsCountMap}
         />
+
+        {openUpload && (
+          <ClaimsUploadDialog
+            onClose={() => setOpenUpload(false)}
+            onAdded={() => {
+              setOpenUpload(false);
+              if (page === 1) fetchClaims();
+              else setPage(1);
+            }}
+          />
+        )}
 
         <DeletePopup
           open={openDeleteDialog}

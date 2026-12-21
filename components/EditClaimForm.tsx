@@ -7,6 +7,8 @@ import { createClaims, getClaimsById, updateClaims } from "@/services/claims";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import CreateClaim from "@/components/CreateClaim";
 import { startOfTodayISO } from "@/lib/utils";
+import { apiMessage } from "@/lib/apiError";
+import { lastListUrl } from "@/lib/listUrl";
 import { CLAIM_DOC_TYPES, collectDocuments, groupDocuments, hasMissingRemarks } from "@/lib/claimDocuments";
 
 interface EditClaimFormProps {
@@ -19,7 +21,8 @@ interface EditClaimFormProps {
 
 const emptyInputs = {
   isPreAuth: false,
-  patientId: "",
+  patientName: "",
+  hospitalId: "",
   doctorName: "Dr. ",
   tpaName: "",
   insuranceCompany: "",
@@ -44,7 +47,8 @@ function inputsFromClaim(claims: any) {
 
   return {
     isPreAuth: claims.isPreAuth,
-    patientId: claims.patientId,
+    patientName: claims.patient?.name ?? "",
+    hospitalId: claims.patient?.hospital?.id ?? "",
     doctorName: claims.doctorName,
     tpaName: claims.tpaName,
     insuranceCompany: claims.insuranceCompany,
@@ -69,8 +73,6 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
   const [loading, setLoading] = useState(false);
   const [claims, setClaims] = useState<any>(claim ?? null);
   const [isClaimAssigned, setIsClaimAssigned] = useState<boolean>(false);
-  const [initialHospitalId, setInitialHospitalId] = useState("");
-  const [initialHospitalName, setInitialHospitalName] = useState("");
   // start from the claim when the workspace passes one in, so a remount after a save never
   // renders a blank form (blank status would briefly show "Save as Draft")
   const [claimInputs, setClaimInputs] = useState<any>(() =>
@@ -112,12 +114,12 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
            toast.success("Claim updated successfully!");
           setLoading(false);
           if (embedded) await onSaved?.();
-          else router.push("/claims");
+          else router.push(lastListUrl("/claims"));
         }
       } catch (error) {
         setLoading(false);
         console.error("Upload error:", error);
-         toast.error("Failed to create claim. Please try again.");
+         toast.error(apiMessage(error, "Failed to update claim. Please try again."));
       } finally {
         setLoading(false);
       }
@@ -141,18 +143,12 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
         const res = await createClaims(payload);
         if (res?.status == 201) {
           setLoading(false);
-          router.push("/claims");
+          router.push(lastListUrl("/claims"));
         }
       } catch (error) {
         setLoading(false);
         console.error("Upload error:", error);
-        // the API refuses a claim with no documents, before saving anything
-        const apiMessage = (error as any)?.response?.data?.message;
-        toast.error(
-          apiMessage === "Add at least one document to the claim"
-            ? "Add at least one document before creating the claim."
-            : "Failed to create claim. Please try again.",
-        );
+        toast.error(apiMessage(error, "Failed to create claim. Please try again."));
       } finally {
          setLoading(false);
       }
@@ -183,11 +179,6 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
     // only from edit icon from actions
     setIsClaimAssigned(claims.assignee === null)
 
-
-      if (claims.patient?.hospital?.id) {
-    setInitialHospitalId(claims.patient.hospital.id);
-    setInitialHospitalName(claims.patient.hospital.name ?? "");
-  }
   }, [claims?.id]);
 
   // the workspace can change the status (status picker, popups): follow it without
@@ -209,8 +200,7 @@ export default function EditClaimForm({ claim, embedded = false, onSaved }: Edit
         claimInputs={claimInputs}
         setClaimInputs={setClaimInputs}
         isEditMode={!!claims}
-        initialHospitalId={initialHospitalId}
-        initialHospitalName={initialHospitalName}
+        hospitalName={claims?.patient?.hospital?.name}
         embedded={embedded}
       />
     </>

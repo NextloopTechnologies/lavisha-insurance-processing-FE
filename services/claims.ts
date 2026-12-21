@@ -22,3 +22,6 @@ export const getClaimsByParams = (params: {
   return api.get('/claims', { params });
 };
 
+/** Every claim that matches the list's filters, for the Excel download. */
+export const getClaimsForExport = (params: Record<string, string>) => api.get('/claims/export', { params });
+

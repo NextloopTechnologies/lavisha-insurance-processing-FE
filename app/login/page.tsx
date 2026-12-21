@@ -1,6 +1,7 @@
 // app/login/page.tsx or src/pages/login.tsx (based on your setup)
 "use client";
 
+import { TextField } from "@/components/Field";
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { login } from "@/services/auth";
@@ -109,31 +110,31 @@ export default function LoginPage() {
           </div>
 
           {/* Form */}
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            <div>
-              <input
-                type="email"
-                placeholder="Email"
-                value={inputs.email}
-                onChange={(e) => handleChange(e, "email")}
-                className="w-full border-b border-[#3E79D6] px-2 py-2 focus:outline-none text-sm"
-              />
-            </div>
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                value={inputs.password}
-                onChange={(e) => handleChange(e, "password")}
-                placeholder="Password"
-                className="w-full border-b border-[#3E79D6] px-2 py-2 focus:outline-none text-sm"
-              />
-              <span
-                className="absolute right-2 top-2 cursor-pointer text-gray-500"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </span>
-            </div>
+          <form className="space-y-5" onSubmit={handleSubmit}>
+            <TextField
+              label="Email"
+              type="email"
+              autoComplete="username"
+              value={inputs.email}
+              onChange={(e) => handleChange(e, "email")}
+            />
+            <TextField
+              label="Password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              value={inputs.password}
+              onChange={(e) => handleChange(e, "password")}
+              end={
+                <button
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="cursor-pointer text-gray-500"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              }
+            />
             {/* <div className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"

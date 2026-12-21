@@ -1,45 +1,42 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { updateClaimsAssignee } from "@/services/claims";
-// import { updateClaimAssignee } from "@/api/claims";
-// import { showSuccessToast, showErrorToast } from "@/lib/toastService";
+import { apiMessage } from "@/lib/apiError";
 import { toast } from "sonner";
+import SearchSelect, { SearchOption } from "./SearchSelect";
 
-const AssigneeDropdown = ({ claimId, currentAssignee, onUpdate, users }) => {
-  const handleChange = async (value: string) => {
+/** Picks the staff member who works on a claim. */
+const AssigneeDropdown = ({
+  claimId,
+  assignee,
+  onUpdate,
+  users,
+}: {
+  claimId: string;
+  assignee?: SearchOption | null;
+  onUpdate: (claimId: string, assignee: SearchOption | null) => void;
+  users: SearchOption[];
+}) => {
+  const handleChange = async (id: string) => {
+    onUpdate(claimId, users.find((u) => u.id === id) ?? null);
     try {
-      // Optimistically update UI
-      onUpdate(claimId, value);
-
-      const res = await updateClaimsAssignee(claimId, { assignedTo: value });
-      if (res.status === 200) {
-        toast.success("Assignee updated successfully!");
-      }
-    } catch (err) {
-      toast.error("Failed to update assignee");
-      // Rollback UI if needed
-      onUpdate(claimId, currentAssignee);
+      const res = await updateClaimsAssignee(claimId, { assignedTo: id });
+      if (res.status === 200) toast.success("Staff member updated.");
+    } catch (error) {
+      toast.error(apiMessage(error, "Could not update the staff member."));
+      onUpdate(claimId, assignee ?? null);
     }
   };
 
   return (
-    <Select value={currentAssignee} onValueChange={handleChange}>
-      <SelectTrigger className="w-[150px]">
-        <SelectValue placeholder="Assigned to" />
-      </SelectTrigger>
-      <SelectContent>
-        {users.map((u) => (
-          <SelectItem key={u.id} value={u.id}>
-            {u.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <SearchSelect
+      bare
+      label="Staff Name"
+      emptyText="Select staff"
+      className="w-[160px]"
+      value={assignee?.id}
+      selectedName={assignee?.name}
+      options={users}
+      onChange={handleChange}
+    />
   );
 };
 

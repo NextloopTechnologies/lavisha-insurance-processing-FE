@@ -4,10 +4,9 @@ import { useRoles } from "@/lib/roles";
 import SidebarLayout from "@/components/SidebarLayout";
 import { getDashboardByDate } from "@/services/dashboard";
 import AdminDashboard from "@/components/AdminDashboard";
-import { ChartNoAxesColumnIncreasing } from "lucide-react";
 
-// import AdminDashboard from "@/components/AdminDashboard";
-// import HospitalDashboard from "@/components/HospitalDashboard";
+const count = (n?: number) => (n ?? 0).toLocaleString("en-IN");
+const rupees = (n?: number) => `₹${(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
 const Dashboard = () => {
   const [loggedInUserName, setLoggedInUserName] = useState<string | null>(null);
@@ -21,7 +20,7 @@ const Dashboard = () => {
 
     return { from, to };
   });
-  const [selectHospital, setSelectHospital] = useState(" ");
+  const [selectHospital, setSelectHospital] = useState("");
   const handleHospitalChange = (value: string) => {
     setSelectHospital(value);
   };
@@ -52,33 +51,12 @@ const Dashboard = () => {
   useEffect(() => {
     fetchDashboardData();
   }, [dateRange, selectHospital]);
-  const hospitalStatCardData = [
-    {
-      value: (dashboardData.averageSettlementPercentage ?? 0) + '%',
-      label: "Average Settlement Amount %",
-    },
-    {
-      value: dashboardData?.activeClaims ?? 0,
-      label: "Active Claim",
-    },
-    {
-      value: dashboardData?.totalPatients ?? 0,
-      label: "Total Patients",
-    },
-  ];
-  const adminStatCardData = [
-    {
-      value: dashboardData?.monthlyClaims ?? 0,
-      label: "Monthly Claims",
-    },
-    {
-      value: dashboardData?.totalSettlements ?? 0,
-      label: "Monthly Settlements",
-    },
-    {
-      value: dashboardData?.totalPatients ?? 0,
-      label: "Total Patients",
-    },
+  const summary = dashboardData?.summary;
+  // count and amount of the same claims, side by side
+  const statCardData = [
+    { label: "Total Claims", value: count(summary?.totalClaims), amountLabel: "Total Amount", amount: rupees(summary?.totalAmount) },
+    { label: "Total Settled Claims", value: count(summary?.settledClaims), amountLabel: "Total Settled Amount", amount: rupees(summary?.settledAmount) },
+    { label: "Total Pending Claims", value: count(summary?.pendingClaims), amountLabel: "Total Pending Amount", amount: rupees(summary?.pendingAmount) },
   ];
 
   return (
@@ -90,7 +68,7 @@ const Dashboard = () => {
             loggedInUserName={loggedInUserName}
             dateRange={dateRange}
             setDateRange={setDateRange}
-            statCardData={adminStatCardData}
+            statCardData={statCardData}
             hospitalFilter={true}
             roles={roles}
             handleHospitalChange={handleHospitalChange}
@@ -104,7 +82,7 @@ const Dashboard = () => {
             loggedInUserName={loggedInUserName}
             dateRange={dateRange}
             setDateRange={setDateRange}
-            statCardData={hospitalStatCardData}
+            statCardData={statCardData}
             roles={roles}
           />
         )}

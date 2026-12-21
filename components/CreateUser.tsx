@@ -1,16 +1,9 @@
 // app/create-user/page.tsx or /components/CreateUserForm.tsx
 "use client";
 
-import { Input } from "@/components/ui/input";
+import { TextAreaField, TextField } from "./Field";
+import SearchSelect from "./SearchSelect";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   CameraIcon,
   UserIcon,
@@ -279,71 +272,47 @@ export default function CreateUser({
           <p className="mt-2 text-sm text-black font-semibold">Upload Photo</p>
         </div>
 
-        <div className="space-y-4">
+        <div className="space-y-5">
           {/* Role select */}
-          <Select
+          <SearchSelect
+            label="Role"
             value={user.role}
-            onValueChange={(value) => handleChange("role", value)}
+            onChange={(value) => handleChange("role", value)}
             disabled={disableRole}
-          >
-            <SelectTrigger className="w-full flex justify-between bg-[#F2F7FC] text-black font-semibold">
-              <div className="flex gap-x-2 items-center">
-                <Users className="w-6 h-6 text-[#3E79D6]" />
-                <SelectValue placeholder={"Role"} />
-              </div>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ADMIN">Admin</SelectItem>
-              <SelectItem value="HOSPITAL">Hospital</SelectItem>
-              <SelectItem value="HOSPITAL_MANAGER">Hospital Manager</SelectItem>
-            </SelectContent>
-          </Select>
+            Icon={Users}
+            options={[
+              { id: "ADMIN", name: "Admin" },
+              { id: "HOSPITAL", name: "Hospital" },
+              { id: "HOSPITAL_MANAGER", name: "Hospital Manager" },
+            ]}
+          />
 
           {/* Hospital select for manager */}
           {user.role === "HOSPITAL_MANAGER" && (
-            <Select
+            <SearchSelect
+              label="Hospital"
               value={user.hospitalId}
-              onValueChange={(value) => handleChange("hospitalId", value)}
-            >
-              <SelectTrigger className="w-full flex justify-between bg-[#F2F7FC] text-black font-semibold">
-                <div className="flex gap-x-2 items-center">
-                  <Users className="w-6 h-6 text-[#3E79D6]" />
-                  <SelectValue placeholder={"Select Hospital"} />
-                </div>
-              </SelectTrigger>
-              <SelectContent className="w-full">
-                <SelectGroup>
-                  {users?.map((item) => (
-                    <SelectItem key={item?.id} value={item?.id}>
-                      {item?.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+              onChange={(value) => handleChange("hospitalId", value)}
+              Icon={Users}
+              options={users ?? []}
+            />
           )}
 
-          {/* Name */}
-          <div className="flex items-center gap-2 bg-[#F2F7FC] p-1 rounded-md">
-            <UserIcon className="w-5 h-5 text-[#3E79D6]" />
-            <Input
-              type="text"
-              placeholder="Name"
-              className="bg-transparent border-none focus-visible:ring-0 shadow-none placeholder:text-black placeholder:font-semibold"
-              value={user.name}
-              onChange={(e) => handleChange("name", e.target.value)}
-            />
-          </div>
+          <TextField
+            label="Name"
+            Icon={UserIcon}
+            value={user.name}
+            onChange={(e) => handleChange("name", e.target.value)}
+          />
 
           {/* Hospital-only fields */}
           {user.role === "HOSPITAL" && (
             <div className="flex flex-col gap-4">
               {/* Address */}
-              <textarea
+              <TextAreaField
+                label="Address"
                 value={user.address}
                 onChange={(e) => handleChange("address", e.target.value)}
-                placeholder="Address"
-                className="bg-[#F2F7FC] text-sm font-semibold text-black pl-2 min-h-[100px] outline-blue-300 focus:outline-border w-full"
               />
 
               {/* Rate List — misc-docs style */}
@@ -406,28 +375,22 @@ export default function CreateUser({
           )}
 
           {/* Email + Password */}
-          <div className="flex gap-4">
-            <div className="flex items-center gap-2 bg-[#F2F7FC] p-1 rounded-md w-full">
-              <BadgeIcon className="w-5 h-5 text-[#3E79D6]" />
-              <Input
-                type="text"
-                placeholder="ID"
-                className="bg-transparent border-none focus-visible:ring-0 shadow-none focus:bg-transparent placeholder:text-black placeholder:font-semibold"
-                value={user.email}
-                onChange={(e) => handleChange("email", e.target.value)}
-              />
-            </div>
-
-            <div className="flex items-center gap-2 bg-[#F2F7FC] p-1 rounded-md w-full">
-              <LockIcon className="w-5 h-5 text-[#3E79D6]" />
-              <Input
-                type="password"
-                placeholder="Password"
-                className="bg-transparent border-none focus-visible:ring-0 shadow-none placeholder:text-black placeholder:font-semibold"
-                value={user.password}
-                onChange={(e) => handleChange("password", e.target.value)}
-              />
-            </div>
+          <div className="flex flex-col gap-5 sm:flex-row sm:gap-4">
+            <TextField
+              label="ID"
+              Icon={BadgeIcon}
+              autoComplete="off"
+              value={user.email}
+              onChange={(e) => handleChange("email", e.target.value)}
+            />
+            <TextField
+              label="Password"
+              Icon={LockIcon}
+              type="password"
+              autoComplete="new-password"
+              value={user.password}
+              onChange={(e) => handleChange("password", e.target.value)}
+            />
           </div>
         </div>
 

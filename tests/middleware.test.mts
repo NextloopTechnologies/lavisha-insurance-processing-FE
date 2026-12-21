@@ -26,8 +26,8 @@ function run(path: string, cookies: Record<string, string> = {}) {
 }
 
 const PROTECTED = [
-  "/", "/claims", "/claims/CLM-00001", "/newClaim", "/newClaim/CLM-00001", "/patients",
-  "/settlements", "/manager-chat", "/user", "/user/abc", "/dashboard", "/unauthorized",
+  "/", "/claims", "/claims/CLM-00001", "/newClaim", "/newClaim/CLM-00001", "/invoices",
+  "/invoices/new", "/manager-chat", "/user", "/user/abc", "/dashboard", "/unauthorized",
 ];
 
 describe("middleware: authentication", () => {
@@ -86,14 +86,14 @@ describe("middleware: authentication", () => {
 describe("middleware: role checks (role comes from the token)", () => {
   // expected access, written out independently of ROLE_PERMISSIONS
   const allow: Record<string, string[]> = {
-    HOSPITAL: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/newClaim", "/newClaim/CLM-1"],
-    HOSPITAL_MANAGER: ["/", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/manager-chat"],
-    ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/newClaim", "/newClaim/CLM-1", "/manager-chat", "/user", "/user/abc"],
-    SUPER_ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/settlements", "/patients", "/manager-chat", "/user", "/user/abc"],
+    HOSPITAL: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/newClaim", "/newClaim/CLM-1"],
+    HOSPITAL_MANAGER: ["/", "/claims", "/claims/CLM-1", "/manager-chat"],
+    ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/invoices", "/invoices/new", "/newClaim", "/newClaim/CLM-1", "/manager-chat", "/user", "/user/abc"],
+    SUPER_ADMIN: ["/", "/dashboard", "/claims", "/claims/CLM-1", "/invoices", "/invoices/new", "/manager-chat", "/user", "/user/abc"],
   };
   const deny: Record<string, string[]> = {
-    HOSPITAL: ["/user", "/user/abc", "/manager-chat"],
-    HOSPITAL_MANAGER: ["/user", "/user/abc", "/newClaim", "/newClaim/CLM-1", "/dashboard"],
+    HOSPITAL: ["/user", "/user/abc", "/manager-chat", "/invoices", "/invoices/new"],
+    HOSPITAL_MANAGER: ["/user", "/user/abc", "/newClaim", "/newClaim/CLM-1", "/dashboard", "/invoices"],
     ADMIN: [],
     SUPER_ADMIN: ["/newClaim", "/newClaim/CLM-1"],
   };
@@ -135,7 +135,7 @@ describe("middleware: role checks (role comes from the token)", () => {
 describe("middleware: matcher", () => {
   const matcher = new RegExp(`^${config.matcher[0]}$`);
 
-  for (const path of ["/", "/login", "/claims", "/claims/CLM-1", "/newClaim/CLM-1", "/user", "/user/x", "/unauthorized", "/patients"]) {
+  for (const path of ["/", "/login", "/claims", "/claims/CLM-1", "/newClaim/CLM-1", "/user", "/user/x", "/unauthorized", "/invoices/new"]) {
     it(`runs on ${path}`, () => assert.ok(matcher.test(path)));
   }
   for (const path of [

@@ -2,8 +2,6 @@ import { StatusType } from "@/types/claims";
 import { STATUS_NAMES } from "@/lib/claimStatus";
 import {
   dashboardImage,
-  claimsImage,
-  patientImage,
   pendingIcon,
   send1Icon,
   draftIcon,
@@ -20,215 +18,19 @@ import {
   patientActive,
 } from "../assets";
 
-// export const navItems = [
-//   {
-//     label: "Dashboard",
-//     path: "/",
-//     icon: dashboardImage,
-//     activeIcon: dashboardActive,
-//   },
-//   {
-//     label: "Claims",
-//     path: "/claims",
-//     icon: claim,
-//     activeIcon: claimActive,
-//   },
-//   {
-//     label: "Patients",
-//     path: "/patients",
-//     icon: patient,
-//     activeIcon: patientActive,
-//   },
-// ];
+const dashboardItem = { label: "Dashboard", path: "/", icon: dashboardImage, activeIcon: dashboardActive };
+const claimsItem = { label: "Claims", path: "/claims", icon: claim, activeIcon: claimActive };
+const invoicesItem = { label: "Invoices", path: "/invoices", icon: claim, activeIcon: claimActive };
+const managerChatItem = { label: "Manager Chat", path: "/manager-chat", icon: patient, activeIcon: patientActive };
+const userItem = { label: "User", path: "/user", icon: patient, activeIcon: patientActive };
 
-export const adminNavItems = [
-  {
-    label: "Dashboard",
-    path: "/",
-    icon: dashboardImage,
-    activeIcon: dashboardActive,
-  },
-  { label: "Claims", path: "/claims", icon: claim, activeIcon: claimActive },
-  {
-    label: "Patients",
-    path: "/patients",
-    icon: patient,
-    activeIcon: patientActive,
-  },
-  {
-    label: "Settlements",
-    path: "/settlements",
-    icon: claim,
-    activeIcon: claimActive,
-  },
-  {
-    label: "Manager Chat",
-    path: "/manager-chat",
-    icon: patient,
-    activeIcon: patientActive,
-  },
-  { label: "User", path: "/user", icon: patient, activeIcon: patientActive },
-];
-
-export const hospitalNavItems = [
-  {
-    label: "Dashboard",
-    path: "/",
-    icon: dashboardImage,
-    activeIcon: dashboardActive,
-  },
-  { label: "Claims", path: "/claims", icon: claim, activeIcon: claimActive },
-  {
-    label: "Patients",
-    path: "/patients",
-    icon: patient,
-    activeIcon: patientActive,
-  },
-];
-
+// middleware.ts decides who may open each of these
+const larishaMenu = [dashboardItem, claimsItem, invoicesItem, managerChatItem, userItem];
 export const navItems = [
-  {
-    role: "HOSPITAL",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-    ],
-  },
-  {
-    role: "HOSPITAL_MANAGER",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-
-      {
-        label: "Manager Chat",
-        path: "/manager-chat",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      // {
-      //   label: "User",
-      //   path: "/user",
-      //   icon: patient,
-      //   activeIcon: patientActive,
-      // },
-    ],
-  },
-  {
-    role: "SUPER_ADMIN",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "Settlements",
-        path: "/settlements",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Manager Chat",
-        path: "/manager-chat",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "User",
-        path: "/user",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-    ],
-  },
-
-  {
-    role: "ADMIN",
-    menu: [
-      {
-        label: "Dashboard",
-        path: "/",
-        icon: dashboardImage,
-        activeIcon: dashboardActive,
-      },
-      {
-        label: "Claims",
-        path: "/claims",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Patients",
-        path: "/patients",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "Settlements",
-        path: "/settlements",
-        icon: claim,
-        activeIcon: claimActive,
-      },
-      {
-        label: "Manager Chat",
-        path: "/manager-chat",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-      {
-        label: "User",
-        path: "/user",
-        icon: patient,
-        activeIcon: patientActive,
-      },
-    ],
-  },
+  { role: "HOSPITAL", menu: [dashboardItem, claimsItem] },
+  { role: "HOSPITAL_MANAGER", menu: [dashboardItem, claimsItem, managerChatItem] },
+  { role: "SUPER_ADMIN", menu: larishaMenu },
+  { role: "ADMIN", menu: larishaMenu },
 ];
 
 // display order; names and transitions live in lib/claimStatus
@@ -249,6 +51,7 @@ export const statusOptions = [
   // Larisha's own invoicing; getStatusVisibility drops these for hospital users
   { name: STATUS_NAMES[StatusType.INVOICE_RAISED], icon: pendingIcon, key: StatusType.INVOICE_RAISED },
   { name: STATUS_NAMES[StatusType.INVOICE_SETTLED], icon: settledIcon, key: StatusType.INVOICE_SETTLED },
+  { name: STATUS_NAMES[StatusType.CASHLESS_NOT_UTILIZED], icon: cancelIcon, key: StatusType.CASHLESS_NOT_UTILIZED },
   { name: STATUS_NAMES[StatusType.NOT_AVAILABLE], icon: pendingIcon, key: StatusType.NOT_AVAILABLE },
 ];
 

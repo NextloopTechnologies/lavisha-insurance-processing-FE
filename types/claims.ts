@@ -16,6 +16,8 @@ export enum StatusType {
     // both of these to SETTLED for hospital users, so a hospital never sees them.
     INVOICE_RAISED = 'INVOICE_RAISED',
     INVOICE_SETTLED = 'INVOICE_SETTLED',
+    // approved, then the patient did not use the cashless facility; final
+    CASHLESS_NOT_UTILIZED = 'CASHLESS_NOT_UTILIZED',
     // status not known, payment not received (historical claims from the load)
     NOT_AVAILABLE = 'NOT_AVAILABLE'
 }

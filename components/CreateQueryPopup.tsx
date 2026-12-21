@@ -5,7 +5,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TextAreaField } from "./Field";
 import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
 import { bulkDeleteFiles, uploadManyFiles } from "@/services/files";
@@ -207,7 +207,7 @@ export default function CreateQueryPopup({
     <>
       {loading && <LoadingOverlay />}
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="min-w-5xl max-w-md text-center  p-8 rounded-lg ">
+        <DialogContent className="sm:max-w-5xl text-center  p-8 rounded-lg ">
           <DialogHeader>
             <DialogTitle>
               {isEditMode ? `Edit ${selectedTab}` : `Create ${selectedTab}`}
@@ -236,14 +236,12 @@ export default function CreateQueryPopup({
                 /> */}
               </div>
 
-              <div className="my-4">
-                <textarea
-                  value={queryInputs.notes}
-                  onChange={(e) => handleSelectChange(e.target.value, "notes")}
-                  placeholder="Description"
-                  className="bg-[#F2F7FC] pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
-                />
-              </div>
+              <TextAreaField
+                fieldClassName="my-5"
+                label="Description"
+                value={queryInputs.notes}
+                onChange={(e) => handleSelectChange(e.target.value, "notes")}
+              />
 
               {/* Upload Fields */}
 

@@ -3,18 +3,9 @@ import React, { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import PieCharts from "@/components/PieCharts";
 import BarCharts from "@/components/BarCharts";
-import { ChartNoAxesColumnIncreasing } from "lucide-react";
 import { DateRangePicker } from "./DateRangePicker";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectGroup,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
-import DasboardStatCard from "./DashboardStatCard";
+import SearchSelect from "./SearchSelect";
+import DasboardStatCard, { StatCard } from "./DashboardStatCard";
 import { getUsersDropdown } from "@/services/users";
 
 interface Props {
@@ -22,7 +13,7 @@ interface Props {
   loggedInUserName: string | null;
   dateRange: any;
   setDateRange: any;
-  statCardData?: { value: any; label: string }[];
+  statCardData?: StatCard[];
   hospitalFilter?: boolean;
   roles?: string[];
   handleHospitalChange?: (e: any) => void;
@@ -79,29 +70,14 @@ const AdminDashboard: React.FC<Props> = ({
         <h1 className="text-[#474747] font-semibold text-lg">Dashboard</h1>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
           {hospitalFilter && (
-            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-              <Label className="text-sm font-bold text-muted-foreground whitespace-nowrap">
-                All Hospital
-              </Label>
-              <Select
+            <div className="w-full sm:w-[240px]">
+              <SearchSelect
+                label="Hospital"
+                allLabel="All Hospitals"
                 value={selectHospital}
-                onValueChange={handleHospitalChange}
-                defaultValue=" "
-              >
-                <SelectTrigger className="w-full sm:w-[160px] md:w-[180px]">
-                  <SelectValue placeholder="All Hospital" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={" "}>All Hospital</SelectItem>
-                    {users?.map((item, index) => (
-                      <SelectItem key={index} value={item?.id}>
-                        {item?.name}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                onChange={handleHospitalChange}
+                options={users}
+              />
             </div>
           )}
           <div className="w-full sm:w-auto">
@@ -127,16 +103,9 @@ const AdminDashboard: React.FC<Props> = ({
         </Card>
 
         <Card className="xl:col-span-4 p-4 sm:p-5 overflow-hidden">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 md:gap-6 h-full">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 h-full">
             {statCardData?.map((item, index) => (
-              <DasboardStatCard
-                key={index}
-                icon={
-                  <ChartNoAxesColumnIncreasing className="text-[#3E79D6] bg-white rounded-[4px]" />
-                }
-                value={item?.value}
-                label={item?.label}
-              />
+              <DasboardStatCard key={index} {...item} />
             ))}
           </div>
         </Card>

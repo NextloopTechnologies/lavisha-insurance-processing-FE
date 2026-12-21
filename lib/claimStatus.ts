@@ -20,6 +20,7 @@ export const STATUS_NAMES: Record<StatusType, string> = {
   [StatusType.SETTLED]: "Settled",
   [StatusType.INVOICE_RAISED]: "Invoice Raised",
   [StatusType.INVOICE_SETTLED]: "Invoice Settled",
+  [StatusType.CASHLESS_NOT_UTILIZED]: "Cashless Not Utilized",
   [StatusType.NOT_AVAILABLE]: "Not Available",
 };
 
@@ -46,14 +47,22 @@ export const NEXT_STATUSES: Record<StatusType, StatusType[]> = {
   [StatusType.QUERY_REPLY_SENT]: [StatusType.APPROVED, StatusType.QUERIED, StatusType.DENIED],
   [StatusType.DENIED]: [StatusType.APPROVED], // TPA reverses a denial
   [StatusType.ENHANCEMENT]: [StatusType.APPROVED, StatusType.QUERIED, StatusType.DENIED],
-  [StatusType.APPROVED]: [StatusType.DISCHARGE_INITIATED, StatusType.ENHANCEMENT, StatusType.QUERIED],
+  [StatusType.APPROVED]: [
+    StatusType.DISCHARGE_INITIATED,
+    StatusType.ENHANCEMENT,
+    StatusType.QUERIED,
+    StatusType.CASHLESS_NOT_UTILIZED,
+  ],
   [StatusType.DISCHARGE_INITIATED]: [StatusType.DISCHARGE_SENT],
   [StatusType.DISCHARGE_SENT]: [StatusType.DISCHARGED],
   [StatusType.DISCHARGED]: [StatusType.SETTLEMENT_INITIATED],
   [StatusType.SETTLEMENT_INITIATED]: [StatusType.SETTLED],
-  [StatusType.SETTLED]: [StatusType.INVOICE_RAISED],
+  // the Invoices screen moves settled claims on
+  [StatusType.SETTLED]: [],
+  // only for claims invoiced one by one before that screen; an invoice moves its own claims
   [StatusType.INVOICE_RAISED]: [StatusType.INVOICE_SETTLED],
   [StatusType.INVOICE_SETTLED]: [],
+  [StatusType.CASHLESS_NOT_UTILIZED]: [],
   // a loaded claim with no known status: it moves on once the outcome is known
   [StatusType.NOT_AVAILABLE]: [StatusType.SETTLED, StatusType.QUERIED, StatusType.DENIED],
 };
@@ -62,56 +71,4 @@ export const NEXT_STATUSES: Record<StatusType, StatusType[]> = {
 export function statusChoices(current: string): StatusType[] {
   if (!(current in NEXT_STATUSES)) return [];
   return [current as StatusType, ...NEXT_STATUSES[current as StatusType]];
-}
-
-/**
- * Claim money columns that are Decimal on the API, not the legacy String?
- * columns beside them. The API validates these with @IsNumber(), and the global
- * ValidationPipe does not coerce, so a form's string has to be converted or
- * left out -- sending "" or "1,200" is a 400.
- */
-export const DECIMAL_MONEY_FIELDS = [
-  "discount",
-  "coPay",
-  "paidByInsured",
-  "grossAmount",
-  "netAmount",
-] as const;
-
-/** Human labels for the Decimal money fields, for form placeholders and errors. */
-export const DECIMAL_MONEY_LABELS: Record<string, string> = {
-  discount: "Discount",
-  coPay: "Co-Pay",
-  paidByInsured: "Paid by Insured",
-  grossAmount: "Gross Amount",
-  netAmount: "Net Amount",
-};
-
-/**
- * Converts the Decimal money fields of a form to numbers, dropping any left
- * blank and reporting any that are not a number. Commas, spaces and a rupee
- * sign are stripped: the client's own data is written "1,20,000" and a user
- * will type it that way.
- */
-export function decimalMoneyPayload(inputs: Record<string, any>): {
-  payload: Record<string, number>;
-  invalid: string[];
-} {
-  const payload: Record<string, number> = {};
-  const invalid: string[] = [];
-
-  for (const field of DECIMAL_MONEY_FIELDS) {
-    const raw = inputs[field];
-    if (raw === null || raw === undefined) continue;
-    const cleaned = String(raw).replace(/[,\s\u20B9]/g, "");
-    if (cleaned === "") continue;
-    const value = Number(cleaned);
-    if (!Number.isFinite(value)) {
-      invalid.push(DECIMAL_MONEY_LABELS[field] ?? field);
-      continue;
-    }
-    payload[field] = value;
-  }
-
-  return { payload, invalid };
 }

@@ -44,6 +44,8 @@ export const logout = () => {
   localStorage.removeItem("userId");
   localStorage.removeItem("userRole");
   localStorage.removeItem("hospitalName");
+  // list searches can hold patient names
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
   void clearRuntimeCaches();
 };
 

@@ -5,17 +5,9 @@ import PatientDetails from "@/components/PatientsDetails";
 import DocumentDetails from "@/components/DocumentDetails";
 import RateListDocs from "@/components/RateListDocs";
 import Cookies from "js-cookie";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useParams, useSearchParams } from "next/navigation";
 import { MultiSelect } from "@/components/MultiSelect";
 import { statusOptions } from "@/constants/menu";
-import CreateFormPopup from "@/components/CreateFormPopup";
 import { getClaimsById, updateClaims } from "@/services/claims";
 import Comments from "@/components/Comments";
 import CreateSettlementPopup from "@/components/CreateSettlementPopup";
@@ -24,7 +16,6 @@ import CreateEnhancementPopup from "@/components/CreateEnhancementPopup";
 import EnhancementDateDropdown from "@/components/EnhancementDateDropdown";
 import CreateQueryPopup from "@/components/CreateQueryPopup";
 import CreateDischargePopup from "@/components/CreateDischargePopup";
-import InvoiceRaisedPopup from "@/components/InvoiceRaisedPopup";
 import {
   filterTabsByData,
   getStatusVisibility,
@@ -32,6 +23,8 @@ import {
 } from "@/lib/utils";
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
+import { apiMessage } from "@/lib/apiError";
+import DeletePopup from "@/components/DeletePopup";
 import EditClaimForm from "@/components/EditClaimForm";
 import InvoicingTab from "@/components/InvoicingTab";
 import { isLarishaUser } from "@/lib/roles";
@@ -75,19 +68,17 @@ const directUpdateStatus = [
   StatusType.DISCHARGE_SENT,
   StatusType.DISCHARGED,
   StatusType.SETTLEMENT_INITIATED,
-  // Larisha's invoicing: settling it moves straight through; the received
-  // amount and settle date go on the Invoicing tab. A status in neither of
-  // these two lists silently does nothing when picked.
+  StatusType.CASHLESS_NOT_UTILIZED,
+  // only for a claim invoiced on its own, before the Invoices screen. A status in
+  // neither of these two lists silently does nothing when picked.
   StatusType.INVOICE_SETTLED,
 ];
-// these open a popup to capture details first (query, enhancement, discharge,
-// settlement, and the invoice amount)
+// these open a popup to capture details first
 const modalDependentStatus = [
   StatusType.QUERIED,
   StatusType.ENHANCEMENT,
   StatusType.DISCHARGE_INITIATED,
   StatusType.SETTLED,
-  StatusType.INVOICE_RAISED,
 ];
 
 /**
@@ -117,6 +108,8 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
     StatusType | ""
   >("");
   const [selectedQueryId, setQueryId] = useState("");
+  // set while asking to confirm Cashless Not Utilized; true when picked from the comments tab
+  const [confirmClose, setConfirmClose] = useState<{ fromComments: boolean } | null>(null);
 
   const [claimInputs, setClaimInputs] = useState({
     isPreAuth: false,
@@ -174,7 +167,12 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
 
       const currentStatus = res?.data?.status;
       setSelectedStatuses(currentStatus);
-      setFilteredStatusOptions(getStatusVisibility(currentStatus));
+      setFilteredStatusOptions(
+        // a claim on an invoice follows that invoice
+        getStatusVisibility(currentStatus).filter(
+          ({ key }) => key === currentStatus || key !== StatusType.INVOICE_SETTLED || !res.data.invoiceClaims?.length,
+        ),
+      );
       const maxIndex = statusMaxIndexMap[currentStatus];
       let tabs = tabLabelsFor(isLarisha).slice(0, maxIndex + 1);
       tabs = filterTabsByData(tabs, res?.data);
@@ -251,7 +249,15 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
     setSelectedQuery(filteredQueries);
   };
   // need memoization with MultiSelect in future performances
-  const updateClaimStatus = async (status: StatusType, updateStatusActionFromComments?: boolean) => {
+  const updateClaimStatus = async (
+    status: StatusType,
+    updateStatusActionFromComments?: boolean,
+    confirmed = false,
+  ) => {
+    if (status === StatusType.CASHLESS_NOT_UTILIZED && status !== claims?.status && !confirmed) {
+      setConfirmClose({ fromComments: Boolean(updateStatusActionFromComments) });
+      return;
+    }
     try {
       setLoading(true);
       // to keep the active tab as comment/history
@@ -277,7 +283,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
       toast.error(
         message === "Assign User first!"
           ? "Assign this claim to a user before changing its status."
-          : "Could not update the status. Please try again.",
+          : apiMessage(error, "Could not update the status. Please try again."),
       );
     } finally {
       setLoading(false);
@@ -427,17 +433,18 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
             />
           )}
 
-        {/* Larisha-only, like the status that opens it */}
-        {modalProcessingStatus === StatusType.INVOICE_RAISED &&
-          openParentLevelModal && isLarisha && (
-            <InvoiceRaisedPopup
-              open={openParentLevelModal}
-              onOpenChange={setOpenParentLevelModal}
-              refNumber={claims?.refNumber}
-              onRaised={updateClaimStatusAfterModalSuccess}
-              setModalProcessingStatus={setModalProcessingStatus}
-            />
-          )}
+        <DeletePopup
+          open={Boolean(confirmClose)}
+          onOpenChange={() => setConfirmClose(null)}
+          onConfirm={() => {
+            const fromComments = confirmClose?.fromComments;
+            setConfirmClose(null);
+            updateClaimStatus(StatusType.CASHLESS_NOT_UTILIZED, fromComments, true);
+          }}
+          imageSrc={null}
+          title="Close this claim as Cashless Not Utilized? Its status cannot be changed after this."
+          confirmText="Close Claim"
+        />
 
         <div className="mt-6">
           {visibleTabLabels[activeTab] === "Details" && editable && (
@@ -644,6 +651,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     notes: false,
                     dischargeDate: true,
                     dischargeSummary: true,
+                    amounts: "discharge",
                     additionalNotes: false,
                     description: false,
                   }}
@@ -683,12 +691,8 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
                     additionalNotes: false,
                     description: false,
                     settlementSummary: true,
-                    settlementAmount: true,
                     actualQuotedAmount: false,
-                    totalBill: true,
-                    tds: true,
-                    deduction: true,
-                    settlementMoney: true
+                    amounts: "settlement",
                   }}
                 />
                 <DocumentDetails
@@ -703,6 +707,7 @@ export default function ClaimWorkspace({ editable = false }: { editable?: boolea
           {visibleTabLabels[activeTab] === "Invoicing" && isLarisha && (
             <InvoicingTab
               refNumber={claims?.refNumber}
+              invoices={claims?.invoiceClaims}
               readOnly={Boolean(statusFromQuery)}
             />
           )}

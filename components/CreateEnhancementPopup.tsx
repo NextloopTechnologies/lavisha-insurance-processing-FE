@@ -6,7 +6,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { TextAreaField, TextField } from "./Field";
 import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
 import { bulkDeleteFiles, uploadManyFiles } from "@/services/files";
@@ -193,43 +193,34 @@ export default function CreateEnhancementPopup({
     <>
       {loading && <LoadingOverlay />}
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="min-w-5xl max-w-md text-center  p-8 rounded-lg ">
+        <DialogContent className="sm:max-w-5xl text-center  p-8 rounded-lg ">
           <DialogHeader>
             <DialogTitle>
               {isEditMode ? `Edit ${selectedTab}` : `Create ${selectedTab}`}
             </DialogTitle>
           </DialogHeader>
-          <div className="realtive  w-full h-[calc(100vh-250px)] overflow-y-auto">
+          <div className="realtive  w-full h-[calc(100vh-250px)] overflow-y-auto px-1">
             <div className="bg-white  w-full  mx-auto mt-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  placeholder="Doctor Name"
-                  className="pl-2 w-full bg-[#F2F7FC] text-sm font-semibold text-black "
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-5">
+                <TextField
+                  label="Doctor Name"
                   value={enhancementInputs.doctorName}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "doctorName")
-                  }
+                  onChange={(e) => handleSelectChange(e.target.value, "doctorName")}
                 />
-
-                <Input
+                <TextField
                   type="number"
-                  placeholder="Number of Days"
-                  className="pl-2 w-full bg-[#F2F7FC] text-sm font-semibold text-black "
+                  label="Number of Days"
                   value={enhancementInputs.numberOfDays}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "numberOfDays")
-                  }
+                  onChange={(e) => handleSelectChange(e.target.value, "numberOfDays")}
                 />
               </div>
 
-              <div className="my-4">
-                <textarea
-                  value={enhancementInputs.notes}
-                  onChange={(e) => handleSelectChange(e.target.value, "notes")}
-                  placeholder="Description"
-                  className="bg-[#F2F7FC] pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
-                />
-              </div>
+              <TextAreaField
+                fieldClassName="my-5"
+                label="Description"
+                value={enhancementInputs.notes}
+                onChange={(e) => handleSelectChange(e.target.value, "notes")}
+              />
 
               {/* Upload Fields */}
 

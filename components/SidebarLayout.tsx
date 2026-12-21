@@ -52,7 +52,7 @@ const SidebarItem = ({
   const [open, setOpen] = useState(true);  
 
   const hasChildren = item.children && item.children.length > 0;
-  const isActive = pathname === item.path;
+  const isActive = pathname === item.path || (item.path !== "/" && Boolean(pathname?.startsWith(`${item.path}/`)));
   const userRole = Cookies.get("user_role");
   
   if(isActive && userRole===UserRole.HOSPITAL_MANAGER) managerChatsUnReadCount = 0

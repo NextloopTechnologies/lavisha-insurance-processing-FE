@@ -5,24 +5,28 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
 import { bulkDeleteFiles, uploadManyFiles } from "@/services/files";
 import { appendUploads, asArray, removeFromSlot, toApiDocument } from "@/lib/claimDocuments";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import FileDrag from "./FileDrag";
-import { createClaims, updateClaims } from "@/services/claims";
+import { updateClaims } from "@/services/claims";
 import { ParamValue } from "next/dist/server/request/params";
 import LoadingOverlay from "./LoadingOverlay";
 import { StatusType } from "@/types/claims";
-import { decimalMoneyPayload } from "@/lib/claimStatus";
+import { IndianRupee } from "lucide-react";
+import { apiMessage } from "@/lib/apiError";
+import {
+  AmountInputs,
+  SETTLEMENT_AMOUNTS,
+  amountProblem,
+  changedAmounts,
+  cleanAmount,
+  grossAmount,
+  settlementInputs,
+  tdsProblem,
+} from "@/lib/claimMoney";
+import { TextAreaField, TextField } from "./Field";
+import AmountFields from "./AmountFields";
 import { toast } from "sonner";
 
 interface CreateSettlementPopupProps {
@@ -53,6 +57,7 @@ export default function CreateSettlementPopup({
   fetchClaimsById,
 }: CreateSettlementPopupProps) {
   const [loading, setLoading] = useState(false);
+  const [amounts, setAmounts] = useState<AmountInputs>({});
   const [claimInputs, setClaimInputs] = useState<any>({
     isPreAuth: false,
     patientId: "",
@@ -70,23 +75,14 @@ export default function CreateSettlementPopup({
     ICP: "",
     SETTLEMENT_LETTER: "",
     settlementSummary: "",
-    settlementAmount: "",
     actualQuotedAmount: "",
-    totalBill: "",
-    totalApproval: "",
     transactionId: "",
-    tds: "",
-    deduction: "",
-    discount: "",
-    coPay: "",
-    paidByInsured: "",
-    grossAmount: "",
-    netAmount: "",
     SETTLEMENT_OTHER: [],
   });
 
   useEffect(() => {
     if (!data) return;
+    setAmounts(settlementInputs(data));
 
     // Map documents by their type
 
@@ -120,8 +116,6 @@ export default function CreateSettlementPopup({
       status: data.status,
       description: data.description,
       settlementSummary: data?.settlementSummary || "",
-      // one amount now: older claims may only have it under totalApproval
-      settlementAmount: data?.settlementAmount || data?.totalApproval || "",
       actualQuotedAmount: data?.actualQuotedAmount || "",
       preAuth: "",
       additionalNotes: data.additionalNotes || "",
@@ -132,17 +126,7 @@ export default function CreateSettlementPopup({
       PAST_INVESTIGATION: documentMap.PAST_INVESTIGATION || "",
       SETTLEMENT_LETTER: documentMap.SETTLEMENT_LETTER || [],
       SETTLEMENT_OTHER: documentMap.SETTLEMENT_OTHER || [],
-      totalBill: data?.totalBill || "",
-      totalApproval: data?.totalApproval || "",
       transactionId: data?.transactionId || "",
-      tds: data?.tds || "",
-      deduction: data?.deduction || "",
-      // Decimal columns: the API serialises these as strings
-      discount: data?.discount?.toString() || "",
-      coPay: data?.coPay?.toString() || "",
-      paidByInsured: data?.paidByInsured?.toString() || "",
-      grossAmount: data?.grossAmount?.toString() || "",
-      netAmount: data?.netAmount?.toString() || ""
     });
   }, [data]);
 
@@ -196,25 +180,22 @@ export default function CreateSettlementPopup({
       return;
     }
   }
+    if (Object.values(amounts).some(amountProblem) || tdsProblem(amounts.settlementAmount, amounts.tds)) {
+      toast.error("Correct the amounts marked in red.");
+      return;
+    }
+    if (cleanAmount(amounts.settlementAmount) === "") {
+      toast.error("Enter the settled amount.");
+      return;
+    }
     try {
       const {
         CLINIC_PAPER, PAST_INVESTIGATION, CURRENT_INVESTIGATION,
         OTHER, ICP, preAuth, status, SETTLEMENT_LETTER, description,
-        settlementSummary, settlementAmount, actualQuotedAmount,
-        DISCHARGE_OTHER, SETTLEMENT_OTHER, totalBill, totalApproval,
-        transactionId, tds, deduction,
-        // pulled out so the raw strings never land in `others`: these are
-        // Decimal columns and the API's @IsNumber() rejects a string
-        discount, coPay, paidByInsured, grossAmount, netAmount,
+        settlementSummary, actualQuotedAmount,
+        DISCHARGE_OTHER, SETTLEMENT_OTHER, transactionId,
         ...others
       } = claimInputs;
-
-      const money = decimalMoneyPayload(claimInputs);
-      if (money.invalid.length > 0) {
-        toast.error(`Enter a number for: ${money.invalid.join(", ")}.`);
-        return;
-      }
-
 
       const documents = [
         ...asArray(SETTLEMENT_LETTER).map(toApiDocument),
@@ -225,18 +206,11 @@ export default function CreateSettlementPopup({
       const payload = {
         ...others,
         settlementSummary,
-        settlementAmount,
         actualQuotedAmount,
-        totalBill,
-        // Total Approval and Total Settled are the same amount, entered once.
-        // Written to both columns so nothing that still reads totalApproval
-        // disagrees with what was entered.
-        totalApproval: settlementAmount,
         transactionId,
-        tds,
-        deduction,
-        ...money.payload,
-        status: StatusType.SETTLED,
+        ...changedAmounts(amounts, data, SETTLEMENT_AMOUNTS),
+        // correcting an invoiced claim must not send it back to Settled
+        ...((!isEditMode || data?.status === StatusType.SETTLED) && { status: StatusType.SETTLED }),
         documents,
       };
 
@@ -250,7 +224,7 @@ export default function CreateSettlementPopup({
         toast.success("Updated Claim with Settlement!");
       }
     } catch (error) {
-      toast.error("Failed to update claim with settlement!");
+      toast.error(apiMessage(error, "Failed to update claim with settlement!"));
       console.error("Upload error:", error);
     } finally {
       setLoading(false);
@@ -265,129 +239,41 @@ export default function CreateSettlementPopup({
     <>
       {loading && <LoadingOverlay />}
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="min-w-5xl max-w-lg text-center p-0 rounded-lg flex flex-col max-h-[90vh]">
-          <DialogHeader className="px-8 pt-8 pb-4 shrink-0">
+        <DialogContent className="sm:max-w-5xl text-center p-0 rounded-lg flex flex-col max-h-[90vh]">
+          <DialogHeader className="px-4 sm:px-8 pt-6 sm:pt-8 pb-2 shrink-0">
             <DialogTitle>
               {isEditMode ? `Edit ${selectedTab}` : `Create ${selectedTab}`}
             </DialogTitle>
           </DialogHeader>
-           <div className="overflow-y-auto flex-1 px-8 pb-6">
+           <div className="overflow-y-auto flex-1 px-4 sm:px-8 pb-6">
             <div className="bg-white  w-full  mx-auto mt-4">
-              {/* <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
-                <Input
-                  placeholder="Doctor Name"
-                  className="pl-2 w-full bg-[#F2F7FC] text-sm font-semibold text-black "
-                  value={claimInputs.doctorName}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "doctorName")
-                  }
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-5 mb-5">
+                <AmountFields
+                  labels={SETTLEMENT_AMOUNTS}
+                  values={amounts}
+                  required={["settlementAmount"]}
+                  onChange={(field, value) => setAmounts((prev) => ({ ...prev, [field]: value }))}
                 />
-              </div> */}
-
-              <div className="my-4">
-                <textarea
-                  value={claimInputs.settlementSummary}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "settlementSummary")
-                  }
-                  placeholder="Settlement Summary"
-                  className="bg-[#F2F7FC] pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
+                <TextField
+                  label="Gross Amount"
+                  Icon={IndianRupee}
+                  readOnly
+                  tabIndex={-1}
+                  hint="Settled Amount + TDS"
+                  value={grossAmount(amounts.settlementAmount, amounts.tds)}
                 />
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 mb-4 gap-4">
-
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  placeholder="Total Bill"
-                  value={claimInputs.totalBill}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "totalBill")
-                  }
-                />
-                <Input
-                  placeholder="Approved / Settled Amount"
-                  value={claimInputs.settlementAmount}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "settlementAmount")
-                  }
-                />
-                <Input
-                  placeholder="Transaction ID"
+                <TextField
+                  label="Transaction ID"
                   value={claimInputs.transactionId}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "transactionId")
-                  }
+                  onChange={(e) => handleSelectChange(e.target.value, "transactionId")}
                 />
-                <Input
-                  placeholder="TDS"
-                  value={claimInputs.tds}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "tds")
-                  }
-                />
-                <Input
-                  placeholder="Deduction"
-                  value={claimInputs.deduction}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "deduction")
-                  }
-                />
-                <Input
-                  placeholder="Discount"
-                  value={claimInputs.discount}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "discount")
-                  }
-                />
-                <Input
-                  placeholder="Co-Pay"
-                  value={claimInputs.coPay}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "coPay")
-                  }
-                />
-                <Input
-                  placeholder="Paid by Insured"
-                  value={claimInputs.paidByInsured}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "paidByInsured")
-                  }
-                />
-                <Input
-                  placeholder="Gross Amount"
-                  value={claimInputs.grossAmount}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "grossAmount")
-                  }
-                />
-                <Input
-                  placeholder="Net Amount"
-                  value={claimInputs.netAmount}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "netAmount")
-                  }
-                />
-                {/* <Input
-                type="date"
-                placeholder="Settlement Date"
-                title="Settlement Date"
-                aria-placeholder="Settlement Date"
-                value={claimInputs.settlementDate}
-                onChange={(e) =>
-                  handleSelectChange(e.target.value, "settlementDate")
-                }
-              />
-              <Input
-                type="date"
-                placeholder="Updated Date"
-                value={claimInputs.updatedDate}
-                onChange={(e) =>
-                  handleSelectChange(e.target.value, "updatedDate")
-                }
-              /> */}
               </div>
+              <TextAreaField
+                fieldClassName="mb-5"
+                label="Settlement Summary"
+                value={claimInputs.settlementSummary}
+                onChange={(e) => handleSelectChange(e.target.value, "settlementSummary")}
+              />
 
               {/*  Upload Section */}
               <FileDrag
@@ -421,7 +307,7 @@ export default function CreateSettlementPopup({
               />
 
               {/* Action Buttons */}
-              <div className="shrink-0 px-8 py-4 border-t bg-white flex justify-end gap-4">
+              <div className="shrink-0 mt-4 pt-4 border-t bg-white flex justify-end gap-4">
                 <Button
                   onClick={handleClose}
                   className="text-[#3E79D6]"

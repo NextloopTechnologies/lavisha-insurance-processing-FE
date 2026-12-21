@@ -2,7 +2,7 @@ import {
   Dialog,
   DialogContent,
   DialogHeader,
-  DialogFooter,
+  DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 
@@ -11,7 +11,8 @@ interface ConfirmDeleteDialogProps {
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
   title?: string;
-  imageSrc?: string;
+  /** null for no picture */
+  imageSrc?: string | null;
   confirmText?: string;
   cancelText?: string;
 }
@@ -29,7 +30,8 @@ export default function DeletePopup({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-sm text-center rounded-3xl">
         <DialogHeader className="flex justify-center">
-          <img src={imageSrc} alt="delete" className="w-20 mx-auto" />
+          <DialogTitle className="sr-only">{title}</DialogTitle>
+          {imageSrc && <img src={imageSrc} alt="" className="w-20 mx-auto" />}
         </DialogHeader>
 
         <p className="text-lg font-medium">{title}</p>

@@ -1,61 +1,24 @@
 "use client";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import {
-  Select,
-  SelectTrigger,
-  SelectContent,
-  SelectItem,
-  SelectValue,
-} from "@/components/ui/select";
 import { DatePicker } from "@/components/DatePicker";
 import { useRouter } from "next/navigation";
-import {
-  Plus,
-  Eye,
-  Pencil,
-  Trash2,
-  Copy,
-  EllipsisVertical,
-  Download,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { Plus, Eye, Pencil, Trash2, Download, Upload } from "lucide-react";
+import { useEffect, useState } from "react";
 import { MultiSelect } from "./MultiSelect";
 import Link from "next/link";
-
-import DeletePopup from "./DeletePopup";
 import { StatusType } from "@/types/claims";
 import { format } from "date-fns";
 import { STATUS_LABELS, claimStatusFilterOptions } from "@/lib/utils";
+import { isLarishaUser } from "@/lib/roles";
 import AssigneeDropdown from "./AssigneeDropdown";
+import HighlightNote from "./HighlightNote";
+import ListSearch from "./ListSearch";
+import Pagination from "./Pagination";
+import type { SearchOption } from "./SearchSelect";
 import { UserRole } from "@/types/comments";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "./ui/tooltip";
 import { markCommentsAsRead } from "@/services/comments";
-import { exportClaimsToExcel } from "@/lib/exportExcel";
 import { singleActionRow } from "@/lib/rowAction";
-type User = {
-  id: number;
-  patientName: string;
-  status: string;
-  doctor: string;
-  createdDate: string;
-  description: string;
-  claimId: string;
-  preAuthStatus: string;
-};
+
 type DATA = {
   id?: number;
   patientName?: string;
@@ -70,7 +33,9 @@ type DATA = {
   isPreAuth: string;
   tpaName?: string;
   insuranceCompany?: string;
-  assignee?: { id: string };
+  assignee?: SearchOption | null;
+  /** other claims with the same external claim number */
+  sameExternalClaimNo?: string[];
   patient: {
     id?: string;
     name?: string;
@@ -97,13 +62,19 @@ export const eyeTap = async (roles: string[], refNumber: Number) => {
 
 export function DataTable({
   data,
-  sortByClaim,
   page,
   setPage,
   total,
   handleDeleteClaim,
-  getSearchData,
-  initialSearchTerm = "",
+  search,
+  onSearch,
+  statuses,
+  onStatusesChange,
+  date,
+  onDateChange,
+  onDownload,
+  downloading = false,
+  onUpload,
   roles,
   setClaims,
   users,
@@ -111,26 +82,29 @@ export function DataTable({
 }: {
   roles?: string[];
   data: DATA[];
-  sortByClaim: any;
   page: number;
-  setPage: any;
+  setPage: (page: number) => void;
+  /** number of pages */
   total: number;
   handleDeleteClaim: any;
-  getSearchData: (value?: string[] | string | Date, name?: string) => void;
-  initialSearchTerm?: string;
+  search: string;
+  onSearch: (text: string) => void;
+  statuses: string[];
+  onStatusesChange: (statuses: string[]) => void;
+  date?: Date;
+  onDateChange: (date?: Date) => void;
+  onDownload: () => void;
+  downloading?: boolean;
+  /** Larisha only */
+  onUpload?: () => void;
   setClaims?: any;
-  users?: { id?: string; name?: string; role?: string }[];
+  users?: SearchOption[];
   commentsCountMap: { [key: string]: number };
 }) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
   const router = useRouter();
-  const [isClaimAssigned, setIsClaimAssigned] = useState<boolean>(false);
+  const isLarisha = isLarishaUser(roles ?? []);
   // hospitals and admins work a claim from Edit (form + chat + workflow); managers and super-admins use View
   const canEditClaims = roles?.includes(UserRole.HOSPITAL) || roles?.includes(UserRole.ADMIN);
-  const [assignedClaimRefNumber, setAssignedClaimRefNumber] = useState<string>("");
 
   // opening a claim shows its chat, so its comments are marked read first (not for drafts)
   const openClaimForEdit = async (row: any) => {
@@ -144,7 +118,7 @@ export function DataTable({
   const canViewClaim = (row: any) =>
     row?.status !== StatusType.DRAFT &&
     !canEditClaims &&
-    (row.assignee !== null || (isClaimAssigned && assignedClaimRefNumber === row.refNumber));
+    row.assignee !== null;
   // a row opens its claim when that is its only action; a lone delete (draft) never runs from a row click
   const rowOpenAction = (row: any) => {
     const actionCount = [canEditClaims, row?.status === StatusType.DRAFT, canViewClaim(row)].filter(Boolean).length;
@@ -164,71 +138,11 @@ export function DataTable({
     return () => clearInterval(timer);
   }, []);
 
-  // useEffect(() => {
-  //   if (!data || data.length === 0) return;
-    
-  //   // Get alerted from localStorage
-  //   const storedAlerted = localStorage.getItem("tat_alerted_claims");
-  //   const alertedClaims = storedAlerted ? JSON.parse(storedAlerted) : [];
-    
-  //   let hasNewAlerts = false;
-    
-  //   data.forEach((claim: any) => {
-  //     // Skip if settled or missing updatedAt
-  //     if (claim.status === StatusType.SETTLED || !claim.updatedAt) return;
-
-  //     const cacheKey = `${claim.refNumber}_${new Date(claim.updatedAt).getTime()}`;
-  //     if (alertedClaims.includes(cacheKey)) return;
-      
-  //     const updatedTime = new Date(claim.updatedAt).getTime();
-  //     const expiryTime = updatedTime + TAT_MINUTES * 60 * 1000;
-      
-  //     if (currentTime >= expiryTime) {
-  //       // Create system notification
-  //       createNotification({
-  //         title: "TAT Breach",
-  //         message: `Claim #${claim.refNumber} has expired due to TAT breach`,
-  //         roles: ["SUPER_ADMIN"],
-  //       }).catch((err) => console.error("Failed to send TAT breach notification", err));
-
-  //       alertedClaims.push(cacheKey);
-  //       hasNewAlerts = true;
-  //     }
-  //   });
-
-  //   if (hasNewAlerts) {
-  //     localStorage.setItem("tat_alerted_claims", JSON.stringify(alertedClaims));
-  //   }
-  // }, [currentTime, data]);
-
-  // const getTATStatus = (status: string, updatedAt: string) => {
-  //   if (status === StatusType.SETTLED) {
-  //     return { text: "-", color: "bg-gray-200 text-gray-600" };
-  //   }
-  //   if (!updatedAt) return { text: "-", color: "bg-gray-100 text-gray-800" };
-    
-  //   const updatedTime = new Date(updatedAt).getTime();
-  //   const expiryTime = updatedTime + TAT_MINUTES * 60 * 1000;
-  //   const diff = expiryTime - currentTime;
-    
-  //   if (diff <= 0) {
-  //     return { text: "Expired", color: "bg-gray-200 text-gray-600" };
-  //   }
-    
-  //   const minutes = Math.floor(diff / 1000 / 60);
-  //   const seconds = Math.floor((diff / 1000) % 60);
-  //   const formatted = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-    
-  //   if (minutes >= 5) {
-  //     return { text: formatted, color: "bg-green-100 text-green-800 border border-green-200" };
-  //   } else if (minutes >= 1) {
-  //     return { text: formatted, color: "bg-yellow-100 text-yellow-800 border border-yellow-200" };
-  //   } else {
-  //     return { text: formatted, color: "bg-red-100 text-red-800 border border-red-200 animate-pulse" };
-  //   }
-  // };
   const getTATStatus = (status: string, updatedAt: string) => {
-  if (status === StatusType.SETTLED) {
+  if (status === StatusType.CASHLESS_NOT_UTILIZED) {
+    return { text: "Closed", color: "bg-gray-200 text-gray-700" };
+  }
+  if ([StatusType.SETTLED, StatusType.INVOICE_RAISED, StatusType.INVOICE_SETTLED].includes(status as StatusType)) {
     return { text: "Settled", color: "bg-green-100 text-green-800 border border-green-200" };
   }
   if (!updatedAt) return { text: "-", color: "bg-gray-100 text-gray-800" };
@@ -282,46 +196,8 @@ export function DataTable({
   };
 };
 
-  const toggleStatus = (status: string) => {
-    setSelectedStatuses((prev) =>
-      prev.includes(status)
-        ? prev.filter((item) => item !== status)
-        : [...prev, status]
-    );
-  };
-
-  useEffect(() => {
-    if (initialSearchTerm) {
-      setSearchTerm(initialSearchTerm);
-      setDebouncedSearchTerm(initialSearchTerm);
-      getSearchData(initialSearchTerm, "debouncedSearchTerm");
-    }
-  }, [initialSearchTerm]);
-
-  useEffect(() => {
-    if (selectedStatuses?.length >= 0) {
-      setPage(1);
-      getSearchData(selectedStatuses, "selectedStatuses");
-    }
-  }, [selectedStatuses]);
-
-  useEffect(() => {
-    if (selectedDate || selectedDate == undefined) {
-      setPage(1);
-      getSearchData(selectedDate, "selectedDate");
-    }
-  }, [selectedDate]);
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-      setPage(1);
-      getSearchData(searchTerm, "debouncedSearchTerm");
-    }, 500);
-    return () => clearTimeout(handler);
-  }, [searchTerm]);
-
-  const totalPages = Math.ceil(total);
+  const toggleStatus = (status: string) =>
+    onStatusesChange(statuses.includes(status) ? statuses.filter((item) => item !== status) : [...statuses, status]);
 
   const thStyle = {
     position: "sticky" as const,
@@ -335,54 +211,47 @@ export function DataTable({
     <div className="min-h-[calc(100vh-75px)] p-4">
       {/* Top bar */}
       <div className="flex flex-wrap gap-4 justify-between items-center mb-4">
-        <div className="flex gap-2 md:flex-wrap">
-          <div className="relative">
-            <Input
-              placeholder="Search here"
-              className="pl-10 w-[180px] md:w-56 bg-white rounded-4xl"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-            <span className="absolute left-3 top-2.5 text-[#3E79D6]">
-              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
-                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242 1.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z" />
-              </svg>
-            </span>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <ListSearch value={search} onSearch={onSearch} />
           <MultiSelect
             mode="multi"
-            selectedStatuses={selectedStatuses}
+            selectedStatuses={statuses}
             status={claimStatusFilterOptions()}
             toggleStatus={toggleStatus}
-            setSelectedStatuses={setSelectedStatuses}
+            setSelectedStatuses={onStatusesChange}
           />
-          <div>
-            <DatePicker date={selectedDate} onChange={setSelectedDate} disableFuture />
-            {selectedDate && (
-              <span className="text-2xl ml-2 cursor-pointer" onClick={() => setSelectedDate(undefined)}>
+          <div className="flex items-center">
+            <DatePicker date={date} onChange={onDateChange} disableFuture />
+            {date && (
+              <button type="button" aria-label="Clear date" className="ml-2 cursor-pointer text-2xl" onClick={() => onDateChange(undefined)}>
                 X
-              </span>
+              </button>
             )}
           </div>
         </div>
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap items-center gap-2">
+          {onUpload && (
+            <Button
+              variant="outline"
+              onClick={onUpload}
+              className="rounded-sm border-[#3E79D6] text-[#3E79D6] hover:text-[#3E79D6] cursor-pointer"
+            >
+              <Upload className="h-4 w-4" /> Upload Excel
+            </Button>
+          )}
           <Button
-            onClick={() => exportClaimsToExcel(data)}
-            className="bg-green-600 hover:bg-green-700 text-white rounded-sm hidden md:flex cursor-pointer"
+            onClick={onDownload}
+            disabled={downloading}
+            className="bg-green-700 hover:bg-green-800 text-white rounded-sm cursor-pointer"
           >
-            <Download className="mr-2 h-4 w-4" /> Download Excel
+            <Download className="h-4 w-4" /> Download Excel
           </Button>
-          <Download
-            onClick={() => exportClaimsToExcel(data)}
-            className="mr-2 h-4 w-4 text-green-600 block md:hidden cursor-pointer"
-          />
           <Button
             onClick={() => router.push("/newClaim")}
-            className="bg-[#3E79D6] hover:bg-[#3E79D6] text-white rounded-sm hidden md:flex cursor-pointer"
+            className="bg-[#3E79D6] hover:bg-[#3E79D6] text-white rounded-sm cursor-pointer"
           >
-            <Plus className="mr-2 h-4 w-4" /> New Claim
+            <Plus className="h-4 w-4" /> New Claim
           </Button>
-          <Plus onClick={() => router.push("/newClaim")} className="mr-2 h-4 w-4 block md:hidden cursor-pointer" />
         </div>
       </div>
 
@@ -401,7 +270,7 @@ export function DataTable({
               <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">
                 Patient Name
               </th>
-              {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
+              {isLarisha && (
                 <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">
                   Hospital Name
                 </th>
@@ -419,8 +288,8 @@ export function DataTable({
               {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Provisional Amount</th> */}
               {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Dr. Name</th> */}
               {/* <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Pre-Auth Status</th> */}
-              {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
-                <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Assignee</th>
+              {isLarisha && (
+                <th style={thStyle} className="border py-2 px-3 text-left text-sm font-normal whitespace-nowrap">Staff Name</th>
               )}
               <th style={thStyle} className="border py-2 px-3 text-center text-sm font-normal whitespace-nowrap">Action</th>
            
@@ -429,13 +298,16 @@ export function DataTable({
           <tbody className="bg-white">
             {data?.length
               ? data.map((row, index) => (
-                  <tr key={index} {...singleActionRow(rowOpenAction(row), "hover:bg-gray-50")}>
+                  <tr key={index} {...singleActionRow(rowOpenAction(row), row.sameExternalClaimNo?.length ? "bg-amber-50 hover:bg-amber-100" : "hover:bg-gray-50")}>
                     <td className="border py-2 px-3 text-sm">{row?.patient.name}</td>
-                    {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
+                    {isLarisha && (
                       <td className="border py-2 px-3 text-sm">{row?.patient?.hospital?.name || "---"}</td>
                     )}
                     <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.refNumber}</td>
-                    <td className="border py-2 px-3 text-sm min-w-[120px]">{row?.externalClaimNo}</td>
+                    <td className="border py-2 px-3 text-sm min-w-[120px]">
+                      {row?.externalClaimNo}
+                      <HighlightNote matches={row.sameExternalClaimNo} />
+                    </td>
                     {/* <TooltipProvider>
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -457,7 +329,7 @@ export function DataTable({
                       {(() => {
                         const tat = getTATStatus(row.status, row.updatedAt);
                         return (
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-block w-16 text-center ${tat.color}`}>
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-semibold inline-block min-w-16 whitespace-nowrap text-center ${tat.color}`}>
                             {tat.text}
                           </span>
                         );
@@ -471,25 +343,19 @@ export function DataTable({
                     {/* <td className="border py-2 px-3 text-sm whitespace-nowrap">{row?.provisionalAmount || "---"}</td> */}
                     {/* <td className="border py-2 px-3 text-sm">{row?.doctorName}</td> */}
                     {/* <td className="border py-2 px-3 text-sm">{row?.isPreAuth ? "True" : "False"}</td> */}
-                    {(roles?.includes(UserRole.ADMIN) || roles?.includes(UserRole.SUPER_ADMIN)) && (
+                    {isLarisha && (
                       <td className="border py-2 px-3 text-sm">
                         <AssigneeDropdown
                           claimId={row?.refNumber}
-                          currentAssignee={row?.assignee?.id}
+                          assignee={row?.assignee}
                           users={users}
-                          onUpdate={(id, newAssignee) => {
-                          if (newAssignee) {
-                            setIsClaimAssigned(true);
-                            setAssignedClaimRefNumber(row.refNumber);
-                          }
-                          setClaims((prev) =>
-                            prev.map((c) =>
-                              c.refNumber === id  // ← use refNumber instead of c.id
-                                ? { ...c, assignee: newAssignee, updatedAt: new Date().toISOString() }
-                                : c
+                          onUpdate={(refNumber, assignee) =>
+                            setClaims((prev) =>
+                              prev.map((c) =>
+                                c.refNumber === refNumber ? { ...c, assignee, updatedAt: new Date().toISOString() } : c
+                              )
                             )
-                          );
-                        }}
+                          }
                         />
                       </td>
                     )}
@@ -548,24 +414,7 @@ export function DataTable({
         )}
       </div>
 
-      {/* Pagination */}
-      <div className="flex justify-between items-center mt-4">
-        <button
-          onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
-          disabled={page <= 1}
-          className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-        >
-          Previous
-        </button>
-        <span className="text-sm">Page {page} of {totalPages}</span>
-        <button
-          onClick={() => setPage((prev) => prev + 1)}
-          disabled={page >= total}
-          className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-        >
-          Next
-        </button>
-      </div>
+      <Pagination page={page} totalPages={total} setPage={setPage} />
     </div>
   );
 }

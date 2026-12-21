@@ -19,7 +19,6 @@ type ClaimRow = {
   provisionalAmount?: string;
   actualQuotedAmount?: string;  // ← renamed
   totalBill?:string
-  // the approved / settled amount, entered once and kept in both columns
   settlementAmount?: string;
   totalApproval?: string;
   deduction?: string;
@@ -30,7 +29,6 @@ type ClaimRow = {
   transactionId?: string;
   // Decimal columns; the API serialises these as strings
   grossAmount?: string;
-  netAmount?: string;
   discount?: string;
   coPay?: string;
   paidByInsured?: string;
@@ -42,11 +40,13 @@ type ClaimRow = {
   };
 };
 
+// Settled, and the two later statuses only Larisha sees
+const SETTLED_STATUSES = ["SETTLED", "INVOICE_RAISED", "INVOICE_SETTLED"];
+
 /**
- * Exports exactly the rows the claims list returned, so it inherits that
+ * Exports the rows of /claims/export, so it inherits that
  * endpoint's masking: a hospital user's export shows "Settled" for an invoiced
- * claim, and Larisha's invoicing is in a separate table that never appears in
- * a list payload at all.
+ * claim, and Larisha's invoicing is in a separate table that is not in it.
  */
 /** A money value as a number Excel can add up; text that is not a number is kept as it is. */
 const money = (v: string | number | null | undefined) => {
@@ -58,10 +58,10 @@ const money = (v: string | number | null | undefined) => {
 const day = (v?: string) => (v ? format(new Date(v), "yyyy/MM/dd") : "");
 
 /** One row of the Excel per claim. */
-export function claimExportRows(claims: ClaimRow[]) {
+export function claimExportRows(claims: ClaimRow[], withStaff = true) {
   return claims.map((claim, index) => {
-    const previousAmount = parseFloat(claim.provisionalAmount ?? "0") || 0;
-    const finalAmount = parseFloat(claim.totalBill ?? "0") || 0;  // ← renamed
+    const previousAmount = Number(money(claim.provisionalAmount)) || 0;
+    const finalAmount = Number(money(claim.totalBill)) || 0;
     const increasedAmount = finalAmount - previousAmount;
 
     return {
@@ -73,7 +73,8 @@ export function claimExportRows(claims: ClaimRow[]) {
       Status: STATUS_LABELS[claim.status] ?? claim.status ?? "",
       "TPA Name": claim.tpaName ?? "",
       "Insurance Company": claim.insuranceCompany ?? "",
-      "Assignee": claim.assignee?.name ?? "",
+      // Larisha's own staff; hospitals are not told who works on a claim
+      ...(withStaff && { "Staff Name": claim.assignee?.name ?? "" }),
       "Admission Date": claim.dateOfAdmission
         ? format(new Date(claim.dateOfAdmission), "yyyy/MM/dd") : "",
       "Discharge Date": claim.dateOfDischarge
@@ -88,14 +89,14 @@ export function claimExportRows(claims: ClaimRow[]) {
         ? increasedAmount
         : "",
 
-      "Approved / Settled Amount": money(claim.settlementAmount ?? claim.totalApproval),
+      "Final Approval": money(claim.totalApproval ?? claim.settlementAmount),
+      "Settled Amount": SETTLED_STATUSES.includes(claim.status) ? money(claim.settlementAmount) : "",
       "Deduction": money(claim.deduction),
       "Discount": money(claim.discount),
       "Co-Pay": money(claim.coPay),
       "Paid by Insured": money(claim.paidByInsured),
       "Gross Amount": money(claim.grossAmount),
       "TDS": money(claim.tds),
-      "Net Amount": money(claim.netAmount),
       "Payment Date": day(claim.settlementDate),
       "Payment Updated Date": day(claim.updatedSettlementDate),
       "Transaction ID (UTR)": claim.transactionId ?? "",
@@ -110,11 +111,12 @@ export function claimExportRows(claims: ClaimRow[]) {
 
 export function exportClaimsToExcel(
   claims: ClaimRow[],
+  withStaff: boolean,
   fileName = "Claims_Report"
 ) {
   if (!claims || claims.length === 0) return;
 
-  const rows = claimExportRows(claims);
+  const rows = claimExportRows(claims, withStaff);
   const worksheet = XLSX.utils.json_to_sheet(rows);
 
   const colKeys = Object.keys(rows[0]);

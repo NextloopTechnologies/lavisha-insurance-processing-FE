@@ -20,7 +20,8 @@ import { Label } from "@/components/ui/label";
 import { useEffect, useState } from "react";
 
 type ChartItem = {
-  name: string;
+  name?: string;
+  label?: string; // what claimsByStage calls its name
   count?: number;
 };
 
@@ -51,6 +52,7 @@ const BarCharts = ({
       setChartData(
         data.map((item) => ({
           ...item,
+          name: item.name ?? item.label,
           value: item.count,
         }))
       );
@@ -66,6 +68,7 @@ const BarCharts = ({
         setChartData(
           data[validKeys[0]].map((item) => ({
             ...item,
+            name: item.name ?? item.label,
             value: item.count,
           }))
         );
@@ -78,6 +81,7 @@ const BarCharts = ({
       setChartData(
         data[filter].map((item) => ({
           ...item,
+          name: item.name ?? item.label,
           value: item.count,
         }))
       );

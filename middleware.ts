@@ -8,9 +8,8 @@ const PUBLIC_ROUTES = ["/login"];
 const ROLE_PERMISSIONS: Record<string, string[]> = {
   "/dashboard": ["HOSPITAL", "SUPER_ADMIN", "ADMIN"],
   "/claims": ["HOSPITAL", "SUPER_ADMIN", "ADMIN", "HOSPITAL_MANAGER"],
-  "/settlements": ["HOSPITAL", "SUPER_ADMIN", "ADMIN", "HOSPITAL_MANAGER"],
+  "/invoices": ["SUPER_ADMIN", "ADMIN"],
   "/manager-chat": ["SUPER_ADMIN", "ADMIN", "HOSPITAL_MANAGER"],
-  "/patients": ["HOSPITAL", "HOSPITAL_MANAGER", "ADMIN", "SUPER_ADMIN"],
   "/newClaim": ["HOSPITAL","ADMIN"],
   "/": ["HOSPITAL", "SUPER_ADMIN", "ADMIN", "HOSPITAL_MANAGER"],
   "/user": ["ADMIN", "SUPER_ADMIN"],

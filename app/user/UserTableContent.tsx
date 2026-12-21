@@ -1,20 +1,16 @@
   "use client";
   import CreateUser from "@/components/CreateUser";
-  import { DataTable } from "@/components/DataTable";
   import SidebarLayout from "@/components/SidebarLayout";
-  import { getClaims } from "@/services/claims";
   import { useEffect, useState } from "react";
   import Cookies from "js-cookie";
-  import { useSearchParams } from "next/navigation";
+  import { saveSearch, savedSearch, useListUrl } from "@/lib/listUrl";
   import {
     deleteUsers,
     getUserById,
-    getUsers,
     getUsersByParams,
   } from "@/services/users";
   import { UserTable } from "@/components/UserTable";
   import LoadingOverlay from "@/components/LoadingOverlay";
-  import { format } from "date-fns";
   import DeletePopup from "@/components/DeletePopup";
   import CreateEditUser from "@/components/CreateEditUser";
   import { Button } from "@/components/ui/button";
@@ -25,18 +21,18 @@
     const [users, setUsers] = useState([]);
     const [user, setUser] = useState(null);
     const [openDialoge, setOpenDialog] = useState(false);
-    const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
-    const [total, setTotal] = useState(0);
+    const { page, setPage } = useListUrl();
+    const pageSize = 10;
+    const [total, setTotal] = useState(1);
     const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [searchData, setSearchData] = useState({
-      selectedStatuses: ["SETTLED"],
-      selectedDate: "",
-      debouncedSearchTerm: "",
-    });
-    const getSearchData = (value, name) => {
-      setSearchData((prev) => ({ ...prev, [name]: value }));
+    // null until read from the browser's storage, after mount
+    const [search, setSearch] = useState<string | null>(null);
+    useEffect(() => setSearch(savedSearch("/user")), []);
+    const handleSearch = (text: string) => {
+      saveSearch("/user", text);
+      setSearch(text);
+      setPage(1);
     };
 
     const roles = Cookies.get("user_role")?.split(",") || []; // supports multiple roles
@@ -51,14 +47,14 @@
           sortOrder: "desc",
         };
 
-        if (searchData.debouncedSearchTerm) {
-          query.name = searchData.debouncedSearchTerm;
-        }
+        if (search) query.name = search;
 
         const res = await getUsersByParams(query);
         if (res?.status === 200) {
           setUsers(res.data.data);
-          setTotal(Math.ceil(res.data.total / pageSize));
+          const pages = Math.max(1, Math.ceil(res.data.total / pageSize));
+          setTotal(pages);
+          if (page > pages) setPage(pages);
         }
       } catch (err) {
         console.error("Failed to fetch claims:", err);
@@ -68,8 +64,8 @@
     };
 
     useEffect(() => {
-      fetchUsers();
-    }, [page, pageSize, searchData]);
+      if (search !== null) fetchUsers();
+    }, [page, search]);
 
     const fetchUserById = async (id: string) => {
       setLoading(true);
@@ -131,11 +127,11 @@
             page={page}
             setPage={setPage}
             total={total}
-            sortByClaim={() => {}}
             handleDeleteClaim={handleDeleteClaim}
             handlegetUser={handlegetUser}
-            getSearchData={getSearchData}
-            //   initialSearchTerm={patientNameFromQuery}
+            key={search === null ? "loading" : "ready"}
+            search={search ?? ""}
+            onSearch={handleSearch}
             roles={roles}
             setOpenDialog={setOpenDialog}
           />

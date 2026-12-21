@@ -123,6 +123,7 @@ export const statusMaxIndexMap: Record<string, number> = {
   DENIED: 3,
   APPROVED: 3,
   ENHANCEMENT: 3,
+  CASHLESS_NOT_UTILIZED: 3,
   DISCHARGE_INITIATED: 4,
   DISCHARGE_SENT: 4,
   DISCHARGED: 4,

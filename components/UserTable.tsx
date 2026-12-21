@@ -8,50 +8,17 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import {
-  Select,
-  SelectTrigger,
-  SelectContent,
-  SelectItem,
-  SelectValue,
-} from "@/components/ui/select";
+import ListSearch from "./ListSearch";
+import Pagination from "./Pagination";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "./ui/tooltip";
-import { DatePicker } from "@/components/DatePicker";
-import { useRouter } from "next/navigation";
-import {
-  Plus,
-  Eye,
-  Pencil,
-  Trash2,
-  Copy,
-  EllipsisVertical,
-} from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { MultiSelect } from "./MultiSelect";
-import Link from "next/link";
-import { statusOptions } from "@/constants/menu";
-import DeletePopup from "./DeletePopup";
-import { StatusType } from "@/types/claims";
-import { format } from "date-fns";
-import { STATUS_LABELS } from "@/lib/utils";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { UserRole } from "@/types/comments";
 
-type User = {
-  id: number;
-  patientName: string;
-  status: string;
-  doctor: string;
-  createdDate: string;
-  description: string;
-  claimId: string;
-  preAuthStatus: string;
-};
 const Role = {
   ADMIN: "Admin",
   SUPER_ADMIN: "Super Admin",
@@ -73,81 +40,35 @@ type DATA = {
 
 export function UserTable({
   data,
-  sortByClaim,
   page,
   setPage,
   total,
   handleDeleteClaim,
-  getSearchData,
-  initialSearchTerm = "",
+  search,
+  onSearch,
   roles,
   handlegetUser,
   setOpenDialog,
 }: {
   roles?: string[];
   data: DATA[];
-  sortByClaim: any;
   page: number;
-  setPage: any;
+  setPage: (page: number) => void;
+  /** number of pages */
   total: number;
   handleDeleteClaim?: any;
-  getSearchData?: (value?: string[] | string | Date, name?: string) => void;
-  initialSearchTerm?: string;
+  search: string;
+  onSearch: (text: string) => void;
   handlegetUser?: (id?: string) => void;
   setOpenDialog?: any;
 }) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>();
-  const router = useRouter();
-
-  const totalPages = Math.ceil(total);
-
-  useEffect(() => {
-    if (selectedDate) {
-      getSearchData(selectedDate, "selectedDate");
-    }
-  }, [selectedDate]);
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedSearchTerm(searchTerm);
-      setPage(1);
-      getSearchData(searchTerm, "debouncedSearchTerm");
-    }, 500); // 500ms debounce
-
-    return () => {
-      clearTimeout(handler); // Cleanup if user keeps typing
-    };
-  }, [searchTerm]);
-
   return (
     <div className="min-h-[calc(100vh-265px)] p-4">
       {/* Top bar */}
 
       <div className=" flex flex-wrap gap-4 justify-between items-center mb-4">
         <div className="flex md:min-w-full gap-2 justify-between items-center ">
-          <div className="relative">
-            <Input
-              placeholder="Search here"
-              className="pl-10 w-[180px] md:w-56 bg-white rounded-4xl"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-              }}
-            />
-            <span className="absolute left-3 top-2.5 text-[#3E79D6]">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                fill="currentColor"
-                viewBox="0 0 16 16"
-              >
-                <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242 1.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z" />
-              </svg>
-            </span>
-          </div>
+          <ListSearch value={search} onSearch={onSearch} />
           <div className="">
             <Button
               onClick={() => setOpenDialog(true)}
@@ -252,7 +173,7 @@ export function UserTable({
                     </TableCell>
                   </TableRow>
                 ))
-                : ""}
+                : null}
             </TableBody>
           </Table>
           {data?.length == 0 ? (
@@ -263,31 +184,7 @@ export function UserTable({
             ""
           )}
         </div>
-        <div className="flex justify-between items-center mt-4">
-          <button
-            onClick={() => {
-              setPage((prev) => Math.max(prev - 1, 1));
-            }}
-            disabled={page > 1 ? false : true}
-            className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-          >
-            Previous
-          </button>
-
-          <span className="text-sm">
-            Page {page} of {totalPages}
-          </span>
-
-          <button
-            onClick={() => {
-              setPage((prev) => prev + 1);
-            }}
-            disabled={page < total ? false : true}
-            className="px-4 py-1 text-sm bg-gray-200 rounded disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
+        <Pagination page={page} totalPages={total} setPage={setPage} />
       </div>
     </div>
   );

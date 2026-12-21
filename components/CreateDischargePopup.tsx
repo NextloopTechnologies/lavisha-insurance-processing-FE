@@ -5,26 +5,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useState, useEffect } from "react";
-import { DatePicker } from "@/components/DatePicker";
 import { bulkDeleteFiles, uploadManyFiles } from "@/services/files";
 import { appendUploads, removeFromSlot, toApiDocument } from "@/lib/claimDocuments";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import FileDrag from "./FileDrag";
-import { createClaims, updateClaims } from "@/services/claims";
+import { updateClaims } from "@/services/claims";
 import { ParamValue } from "next/dist/server/request/params";
 import LoadingOverlay from "./LoadingOverlay";
 import { StatusType } from "@/types/claims";
 import { toast } from "sonner";
 import { DatePicker2 } from "./DatePicker2";
+import { TextAreaField } from "./Field";
+import AmountFields from "./AmountFields";
+import { apiMessage } from "@/lib/apiError";
+import { AmountInputs, DISCHARGE_AMOUNTS, amountProblem, changedAmounts, dischargeInputs } from "@/lib/claimMoney";
 interface CreateSettlementPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -53,6 +47,7 @@ export default function CreateDischargePopup({
   fetchClaimsById
 }: CreateSettlementPopupProps) {
   const [loading, setLoading] = useState(false);
+  const [amounts, setAmounts] = useState<AmountInputs>({});
   const [claimInputs, setClaimInputs] = useState<any>({
     isPreAuth: false,
     patientId: "",
@@ -75,6 +70,7 @@ export default function CreateDischargePopup({
   });
   useEffect(() => {
     if (!data) return;
+    setAmounts(dischargeInputs(data));
 
     const documentMap = data.documents.reduce((acc, doc) => {
       //  Handle both OTHER and DISCHARGE_OTHER as arrays
@@ -161,7 +157,6 @@ export default function CreateDischargePopup({
 
   const handleCreateClaim = async () => {
     if (Array.isArray(claimInputs.DISCHARGE_OTHER) && claimInputs.DISCHARGE_OTHER.length > 0) {
-    console.log(claimInputs.DISCHARGE_OTHER)
       const missingRemark = claimInputs.DISCHARGE_OTHER.some(
       (file) => !file.remark || file.remark.trim() === "" || file.remark === "custom remark"
     );
@@ -170,6 +165,10 @@ export default function CreateDischargePopup({
       return;
     }
   }
+    if (Object.values(amounts).some(amountProblem)) {
+      toast.error("Correct the amounts marked in red.");
+      return;
+    }
     try {
       const {
         CLINIC_PAPER,
@@ -195,6 +194,7 @@ export default function CreateDischargePopup({
       const payload = {
         ...others,
         dischargeSummary,
+        ...changedAmounts(amounts, data, DISCHARGE_AMOUNTS),
         dateOfDischarge: claimInputs.dateOfDischarge,
         // starting discharge sets the status; editing discharge details later keeps it
         ...(!isEditMode && { status: StatusType.DISCHARGE_INITIATED }),
@@ -210,7 +210,7 @@ export default function CreateDischargePopup({
         toast.success("Updated Claim with Discharge!");
       }
     } catch (error) {
-      toast.error("Failed to update claim with discharge!");
+      toast.error(apiMessage(error, "Failed to update claim with discharge!"));
       console.error("Upload error:", error);
     } finally {
       setLoading(false);
@@ -226,61 +226,39 @@ export default function CreateDischargePopup({
     <>
       {loading && <LoadingOverlay />}
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="min-w-5xl max-w-md text-center p-8 rounded-lg">
+        <DialogContent className="max-h-[90vh] grid-rows-[auto_minmax(0,1fr)] sm:max-w-5xl text-center p-4 sm:p-8 rounded-lg">
           <DialogHeader>
             <DialogTitle>
               {isEditMode ? `Edit ${selectedTab}` : `Create ${selectedTab}`}
             </DialogTitle>
           </DialogHeader>
-          <div className="realtive w-full">
-            <div className="bg-white  w-full  mx-auto mt-4">
-              <div className="grid grid-cols-1 md:grid-cols-1 gap-4">
-                {/* <Input
-                  placeholder="Doctor Name"
-                  className="pl-2 w-full bg-[#F2F7FC] text-sm font-semibold text-black "
-                  value={claimInputs.doctorName}
-                  onChange={(e) =>
-                    handleSelectChange(e.target.value, "doctorName")
-                  }
-                /> */}
-              </div>
-
-              <div className="my-4">
-                <Label className="text-xs text-gray-500 ml-1 mb-1">Discharge Date</Label>
+          <div className="w-full overflow-y-auto px-1">
+            <div className="bg-white w-full mx-auto pt-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-5">
                 <DatePicker2
-                date={claimInputs.dateOfDischarge ? new Date(claimInputs.dateOfDischarge) : undefined}
-                onChange={(date) =>
-                  handleSelectChange(date ? date.toISOString() : "", "dateOfDischarge")
-                }
-                disableFuture
-                placeholder="Discharge Date"
-                disableBefore={data?.dateOfAdmission ? new Date(data.dateOfAdmission) : undefined}
-              />
+                  label="Discharge Date"
+                  date={claimInputs.dateOfDischarge ? new Date(claimInputs.dateOfDischarge) : undefined}
+                  onChange={(date) =>
+                    handleSelectChange(date ? date.toISOString() : "", "dateOfDischarge")
+                  }
+                  disableFuture
+                  disableBefore={data?.dateOfAdmission ? new Date(data.dateOfAdmission) : undefined}
+                />
+                <AmountFields
+                  labels={DISCHARGE_AMOUNTS}
+                  values={amounts}
+                  onChange={(field, value) => setAmounts((prev) => ({ ...prev, [field]: value }))}
+                />
               </div>
 
-              {
-                <div className="my-4">
-                  <textarea
-                    value={claimInputs.dischargeSummary}
-                    onChange={(e) =>
-                      handleSelectChange(e.target.value, "dischargeSummary")
-                    }
-                    placeholder="Description"
-                    className="bg-[#F2F7FC] pl-2 text-sm font-semibold text-black  min-h-[100px] outline-blue-300  focus:outline-border w-full"
-                  />
-                </div>
-              }
+              <TextAreaField
+                fieldClassName="my-5"
+                label="Discharge Summary"
+                value={claimInputs.dischargeSummary}
+                onChange={(e) => handleSelectChange(e.target.value, "dischargeSummary")}
+              />
 
               {/* Upload Fields */}
-
-              {/* <FileDrag
-                title={"Settlement"}
-                multiple={false}
-                onChange={handleFileChange}
-                name={"SETTLEMENT_LETTER"}
-                //   claimInputs={claimInputs.SETTLEMENT_LETTER}
-              /> */}
-
 
               <FileDrag
                 title={
@@ -305,7 +283,7 @@ export default function CreateDischargePopup({
               />
 
               {/* Action Buttons */}
-              <div className="mt-6 flex justify-end space-x-4 absolute bottom-2 right-5">
+              <div className="mt-6 flex justify-end space-x-4">
                 <Button
                   onClick={handleClose}
                   className="text-[#3E79D6]"

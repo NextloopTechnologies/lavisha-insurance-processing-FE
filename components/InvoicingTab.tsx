@@ -9,9 +9,12 @@ import InputComponent from "@/components/InputComponent";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import { getClaimBilling, updateClaimBilling } from "@/services/claimBilling";
 import { formatRaisedDate } from "@/lib/utils";
+import InvoiceStatusBadge from "@/components/InvoiceStatusBadge";
+import { downloadInvoicePdf } from "@/services/invoices";
 
 /**
- * Larisha's own invoicing against a settled claim.
+ * Larisha's own invoicing against a settled claim: the invoice it is on, and
+ * for claims invoiced on their own before the Invoices screen, what was recorded.
  *
  * Mounted only for a Larisha user, and self-contained on purpose: the billing
  * fields are never passed through PatientDetails or any other component a
@@ -21,9 +24,11 @@ import { formatRaisedDate } from "@/lib/utils";
  */
 export default function InvoicingTab({
   refNumber,
+  invoices = [],
   readOnly = false,
 }: {
   refNumber: string;
+  invoices?: { invoice: any }[];
   readOnly?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
@@ -117,16 +122,42 @@ export default function InvoicingTab({
         <p className="text-xs text-gray-500">
           Larisha&apos;s own invoicing for this claim. Not shown to the hospital.
         </p>
-        {!readOnly && !editing && (
+        {!readOnly && !editing && billing && (
           <Button
             type="button"
             onClick={() => setEditing(true)}
             className="bg-[#3E79D6] text-white"
           >
-            {billing ? "Edit Invoicing" : "Add Invoicing"}
+            Edit Invoicing
           </Button>
         )}
       </div>
+
+      {invoices.map(({ invoice }) => (
+        <div key={invoice.id} className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border bg-white p-4">
+          <div className="min-w-0">
+            <p className="break-words text-sm font-semibold">Invoice {invoice.invoiceNumber}</p>
+            <p className="text-sm text-gray-600">
+              {invoice.companyName}, {formatRaisedDate(invoice.invoiceDate)}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <InvoiceStatusBadge status={invoice.status} />
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => downloadInvoicePdf(invoice).catch(() => toast.error("Could not download the invoice."))}
+            >
+              Download PDF
+            </Button>
+          </div>
+        </div>
+      ))}
+      {!invoices.length && !billing && !loading && (
+        <p className="rounded-md border bg-white p-4 text-sm text-gray-600">
+          This claim is not on an invoice yet. Create one from the Invoices screen.
+        </p>
+      )}
 
       {editing ? (
         <>
@@ -139,7 +170,7 @@ export default function InvoicingTab({
                   invoiceRaisedDate: date ? date.toISOString() : "",
                 }))
               }
-              placeholder="Invoice Raised Date"
+              label="Invoice Raised Date"
             />
             <InputComponent
               placeHolder="Invoice Amount"
@@ -165,7 +196,7 @@ export default function InvoicingTab({
                   invoiceSettleDate: date ? date.toISOString() : "",
                 }))
               }
-              placeholder="Invoice Settle Date"
+              label="Invoice Settle Date"
               disableBefore={
                 form.invoiceRaisedDate ? new Date(form.invoiceRaisedDate) : undefined
               }
@@ -187,7 +218,7 @@ export default function InvoicingTab({
             </Button>
           </div>
         </>
-      ) : (
+      ) : billing && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Field label="Invoice Raised Date" value={day(billing?.invoiceRaisedDate)} />
           <Field label="Invoice Amount" value={money(billing?.invoiceAmount)} />
