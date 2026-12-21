@@ -1,5 +1,5 @@
 import * as React from "react";
-import { format } from "date-fns";
+import { format, startOfDay } from "date-fns";
 import { CalendarIcon } from "lucide-react";
 import {
   Popover,
@@ -32,7 +32,7 @@ export function DatePicker2({
 
   const disabledDates = (day: Date) => {
     if (disableFuture && day > new Date()) return true;
-    if (disableBefore && day < disableBefore) return true;
+    if (disableBefore && day < startOfDay(disableBefore)) return true;
     return false;
   };
 

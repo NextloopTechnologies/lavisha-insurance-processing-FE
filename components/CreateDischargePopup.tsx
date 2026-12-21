@@ -18,7 +18,7 @@ import { DatePicker2 } from "./DatePicker2";
 import { TextAreaField } from "./Field";
 import AmountFields from "./AmountFields";
 import { apiMessage } from "@/lib/apiError";
-import { AmountInputs, DISCHARGE_AMOUNTS, amountProblem, changedAmounts, dischargeInputs } from "@/lib/claimMoney";
+import { AmountInputs, DISCHARGE_AMOUNTS, amountProblems, changedAmounts, dischargeInputs } from "@/lib/claimMoney";
 interface CreateSettlementPopupProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -165,7 +165,7 @@ export default function CreateDischargePopup({
       return;
     }
   }
-    if (Object.values(amounts).some(amountProblem)) {
+    if (Object.keys(amountProblems(amounts, data, DISCHARGE_AMOUNTS)).length) {
       toast.error("Correct the amounts marked in red.");
       return;
     }
@@ -247,6 +247,7 @@ export default function CreateDischargePopup({
                 <AmountFields
                   labels={DISCHARGE_AMOUNTS}
                   values={amounts}
+                  claim={data}
                   onChange={(field, value) => setAmounts((prev) => ({ ...prev, [field]: value }))}
                 />
               </div>

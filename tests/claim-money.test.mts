@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DISCHARGE_AMOUNTS, SETTLEMENT_AMOUNTS, amountProblem, changedAmounts, dischargeInputs, formatAmount, grossAmount,
+  DISCHARGE_AMOUNTS, SETTLEMENT_AMOUNTS, amountProblem, amountProblems, changedAmounts, dischargeInputs, formatAmount, grossAmount,
   settlementInputs, tdsProblem,
 } from "@/lib/claimMoney";
 import { gstRateProblem, invoiceTotals } from "@/lib/invoiceTotals";
@@ -36,9 +36,17 @@ describe("claim amounts in the forms", () => {
     assert.equal(inputs.discount, "100");
     assert.equal(inputs.settlementAmount, "");
   });
-  it("an already settled claim starts from the amount received where it is known", () => {
-    assert.equal(settlementInputs({ status: "SETTLED", settlementAmount: "45000", netAmount: "40000" }).settlementAmount, "40000");
-    assert.equal(settlementInputs({ status: "SETTLED", settlementAmount: "45000" }).settlementAmount, "45000");
+  it("an already settled claim starts from the settled amount it holds, so an edit elsewhere cannot change it", () => {
+    assert.equal(settlementInputs({ status: "SETTLED", settlementAmount: "45000", netAmount: "40000" }).settlementAmount, "45000");
+    assert.equal(settlementInputs({ status: "SETTLED", netAmount: "40000" }).settlementAmount, "40000");
+  });
+  it("questions only the amounts that were changed", () => {
+    const old = { status: "SETTLED", totalBill: "as per bill", settlementAmount: "9000", tds: "2000" };
+    const inputs = settlementInputs(old);
+    assert.deepEqual(amountProblems(inputs, old, SETTLEMENT_AMOUNTS), {});
+    assert.deepEqual(changedAmounts(inputs, old, SETTLEMENT_AMOUNTS), {});
+    assert.deepEqual(Object.keys(amountProblems({ ...inputs, discount: "x" }, old, SETTLEMENT_AMOUNTS)), ["discount"]);
+    assert.deepEqual(Object.keys(amountProblems({ ...inputs, settlementAmount: "9500" }, old, SETTLEMENT_AMOUNTS)), ["tds"]);
   });
   it("sends only what changed, in the API's types", () => {
     const claim = { totalBill: "50,000", totalApproval: "45000", discount: "100", coPay: "20" };

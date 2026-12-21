@@ -61,17 +61,34 @@ export const dischargeInputs = (claim: any): AmountInputs =>
   Object.fromEntries(Object.keys(DISCHARGE_AMOUNTS).map((f) => [f, stored(claim, f as AmountField)]));
 
 /**
- * The settlement amounts of a claim, for the form. Claims settled before
- * approval and settlement were separate hold the approved amount as settled;
- * where the amount received is known (net), that is what the form starts from.
+ * The settlement amounts of a claim, for the form. A settled claim starts from
+ * the settled amount it holds, so that saving something else leaves it alone.
  */
 export function settlementInputs(claim: any): AmountInputs {
   const settledBefore = ["SETTLED", "INVOICE_RAISED", "INVOICE_SETTLED"].includes(claim?.status);
   return {
     ...dischargeInputs(claim),
-    settlementAmount: claim?.netAmount?.toString() ?? (settledBefore ? stored(claim, "settlementAmount") : ""),
+    settlementAmount: (settledBefore && stored(claim, "settlementAmount")) || (claim?.netAmount?.toString() ?? ""),
     tds: stored(claim, "tds"),
   };
+}
+
+/**
+ * What is wrong with the amounts, by field. What the claim already holds is left
+ * alone: older claims have text or a higher TDS in them, and that must not stop
+ * someone from saving the rest of the form.
+ */
+export function amountProblems(inputs: AmountInputs, claim: any, labels: Partial<Record<AmountField, string>>) {
+  const changed = (field: AmountField) => cleanAmount(inputs[field]) !== cleanAmount(stored(claim, field));
+  const problems: Partial<Record<AmountField, string>> = {};
+  for (const field of Object.keys(labels) as AmountField[]) {
+    const problem =
+      field === "tds"
+        ? (changed("tds") || changed("settlementAmount")) && tdsProblem(inputs.settlementAmount, inputs.tds)
+        : changed(field) && amountProblem(inputs[field]);
+    if (problem) problems[field] = problem;
+  }
+  return problems;
 }
 
 /** The amounts that differ from the claim, in the types the API takes. */

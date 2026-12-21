@@ -18,12 +18,11 @@ import { apiMessage } from "@/lib/apiError";
 import {
   AmountInputs,
   SETTLEMENT_AMOUNTS,
-  amountProblem,
+  amountProblems,
   changedAmounts,
   cleanAmount,
   grossAmount,
   settlementInputs,
-  tdsProblem,
 } from "@/lib/claimMoney";
 import { TextAreaField, TextField } from "./Field";
 import AmountFields from "./AmountFields";
@@ -180,7 +179,7 @@ export default function CreateSettlementPopup({
       return;
     }
   }
-    if (Object.values(amounts).some(amountProblem) || tdsProblem(amounts.settlementAmount, amounts.tds)) {
+    if (Object.keys(amountProblems(amounts, data, SETTLEMENT_AMOUNTS)).length) {
       toast.error("Correct the amounts marked in red.");
       return;
     }
@@ -251,6 +250,7 @@ export default function CreateSettlementPopup({
                 <AmountFields
                   labels={SETTLEMENT_AMOUNTS}
                   values={amounts}
+                  claim={data}
                   required={["settlementAmount"]}
                   onChange={(field, value) => setAmounts((prev) => ({ ...prev, [field]: value }))}
                 />
