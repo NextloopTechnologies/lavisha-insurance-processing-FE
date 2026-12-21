@@ -8,9 +8,15 @@ const cookieOptions = () => ({
   secure: typeof window !== "undefined" && window.location.protocol === "https:",
 });
 
+// List searches can hold patient names, so they must not reach the next person on this device.
+const clearSavedLists = () => {
+  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
+};
+
 export const login = async (data) => {
   const response = await api.post("/auth/login", data);
   const resData = response.data;
+  clearSavedLists(); // an expired session never reaches logout()
   Cookies.set("access_token", resData?.access_token, cookieOptions()); // Store in cookie for middleware
   Cookies.set("user_role", resData?.user?.role, cookieOptions()); // UI only; middleware reads the role from the token
 
@@ -44,8 +50,7 @@ export const logout = () => {
   localStorage.removeItem("userId");
   localStorage.removeItem("userRole");
   localStorage.removeItem("hospitalName");
-  // list searches can hold patient names
-  if (typeof sessionStorage !== "undefined") sessionStorage.clear();
+  clearSavedLists();
   void clearRuntimeCaches();
 };
 

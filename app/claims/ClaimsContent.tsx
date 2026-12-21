@@ -11,6 +11,8 @@ import DeletePopup from "@/components/DeletePopup";
 import { getComments } from "@/services/comments";
 import { useRoles, isLarishaUser } from "@/lib/roles";
 import { useListUrl, saveSearch, savedSearch } from "@/lib/listUrl";
+import { dateFrom, listFrom } from "@/lib/listParams";
+import { STATUS_NAMES } from "@/lib/claimStatus";
 import { exportClaimsToExcel } from "@/lib/exportExcel";
 import { apiMessage } from "@/lib/apiError";
 import { format } from "date-fns";
@@ -33,8 +35,8 @@ export default function ClaimsContent() {
   const [commentsCountMap, setCommentsCountMap] = useState<{ [key: string]: number }>({});
   const [search, setSearch] = useState("");
   const { params, page, setPage, setParams } = useListUrl();
-  const status = params.get("status") ?? "";
-  const date = params.get("date") ?? "";
+  const status = listFrom(params.get("status"), Object.keys(STATUS_NAMES)).join(",");
+  const date = dateFrom(params.get("date"));
   const latestRequest = useRef(0);
 
   const roles = useRoles(); // read after mount, so the server and browser render the same table
@@ -184,7 +186,7 @@ export default function ClaimsContent() {
           onSearch={handleSearch}
           statuses={status ? status.split(",") : []}
           onStatusesChange={(next) => setParams({ status: next.join(",") })}
-          date={date && !Number.isNaN(Date.parse(date)) ? new Date(`${date}T00:00:00`) : undefined}
+          date={date ? new Date(`${date}T00:00:00`) : undefined}
           onDateChange={(next) => setParams({ date: next ? format(next, "yyyy-MM-dd") : null })}
           onDownload={handleDownload}
           downloading={downloading}
