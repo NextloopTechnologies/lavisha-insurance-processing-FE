@@ -56,7 +56,11 @@ export default function ClaimsUploadDialog({ onClose, onAdded }: { onClose: () =
       toast.success(`${plural(data.added, "claim")} added.${data.leftOut ? ` ${plural(data.leftOut, "row")} left out.` : ""}`);
       onAdded();
     } catch (error) {
-      setProblem(apiMessage(error, "Could not add the claims. Nothing was saved."));
+      // without an answer from the API the claims may have been saved all the same
+      setCheck(null);
+      setProblem(
+        apiMessage(error, "We could not confirm whether the claims were added. Look for them in the claims list before uploading the file again."),
+      );
     } finally {
       setBusy("");
     }
