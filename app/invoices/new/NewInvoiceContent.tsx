@@ -101,7 +101,7 @@ export default function NewInvoiceContent() {
         invoiceNumber: form.invoiceNumber.trim(),
         invoiceDate: format(form.invoiceDate, "yyyy-MM-dd"),
         amount: Number(cleanAmount(form.amount)),
-        ...(form.withGst && { gstRate: Number(form.gstRate) }),
+        ...(form.withGst && { gstRate: Number(cleanAmount(form.gstRate)) }),
         ...(form.notes.trim() && { notes: form.notes.trim() }),
       });
       toast.success(`Invoice ${data.invoiceNumber} created.`);
